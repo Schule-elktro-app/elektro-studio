@@ -1,7 +1,7 @@
 {
   "name": "elektro-studio",
   "productName": "Elektro Studio",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Elektro Studio – TIA Portal FUP/SCL, SIMATIC HMI KTP700, sPlan Elektro-CAD & PDF-Arbeitsblatt",
   "main": "main.js",
   "scripts": {
@@ -40,13 +40,17 @@
           "arch": ["x64"]
         }
       ],
-      "icon": "assets/icon.ico",
-      "artifactName": "Elektro-Studio-${version}-${arch}.${ext}"
+      "icon": "assets/icon.ico"
+    },
+    "portable": {
+      "artifactName": "Elektro-Studio-Portable-${version}.${ext}"
     },
     "nsis": {
+      "artifactName": "Elektro-Studio-Setup-${version}.${ext}",
       "oneClick": false,
+      "perMachine": false,
       "allowToChangeInstallationDirectory": true,
-      "createDesktopShortcut": true,
+      "createDesktopShortcut": "always",
       "createStartMenuShortcut": true,
       "shortcutName": "Elektro Studio",
       "deleteAppDataOnUninstall": false
