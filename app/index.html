@@ -778,7 +778,7 @@
     <div class="bg-[#1a202c] px-3 py-1 flex items-center justify-between text-xs border-b border-slate-700">
       <div class="flex items-center gap-2">
         <span class="bg-[#009999] text-white font-black px-2 py-0.5 rounded-sm tracking-wider text-xs flex items-center gap-1">⚡ ELEKTRO STUDIO</span>
-        <span id="app-version-badge" class="bg-slate-700 text-teal-300 font-mono font-bold px-1.5 py-0.5 rounded-sm text-[10px]">v1.1.2</span>
+        <span id="app-version-badge" class="bg-slate-700 text-teal-300 font-mono font-bold px-1.5 py-0.5 rounded-sm text-[10px]">v1.1.3</span>
         <span class="font-semibold text-slate-200 hidden sm:inline">SPS (FUP/SCL), HMI, Elektro-CAD &amp; Mitschrift</span>
         <span class="text-slate-400 hidden lg:inline">| Geöffnet: <strong id="top-proj-label" class="text-teal-300">Elektro Studio</strong></span>
       </div>
@@ -1057,7 +1057,7 @@
           <div>
             <div class="font-bold text-xs text-slate-800 flex items-center gap-1">
               <span id="left-sec-arrow-tags" class="text-[11px] w-3 inline-block">▾</span>
-              <span>📋 Detailansicht: PLC-Variablen</span>
+              <span id="sidebar-tags-title">📋 Standard-Variablentabelle</span>
             </div>
             <div class="text-xs text-teal-800 font-semibold">⠿ Am Griff packen &amp; auf Eingang ziehen!</div>
           </div>
@@ -1080,7 +1080,7 @@
                 <tr>
                   <th class="py-1 px-1.5 w-6 text-center" title="Zieh-Griff">⠿</th>
                   <th class="py-1 px-1 font-bold">Symbol</th>
-                  <th class="py-1 px-1 font-bold">Adresse</th>
+                  <th id="sidebar-tags-col2" class="py-1 px-1 font-bold">Adresse</th>
                   <th class="py-1 px-1 font-bold">Typ</th>
                   <th class="py-1 px-1 font-bold">Sim</th>
                   <th class="py-1 px-1 w-5"></th>
@@ -3281,13 +3281,34 @@ END_FOR;`
       openTiaCreateBlockModal('db', `Daten_${nextNum}`, folder, nextNum);
     }
 
+    let activeSidebarTagSource = 'standard';
+
+    function getActiveSidebarDb() {
+      if (!activeSidebarTagSource || activeSidebarTagSource === 'standard') return null;
+      return (project.dataBlocks || []).find(d => d.id === activeSidebarTagSource) || null;
+    }
+
+    function selectSidebarTagSource(sourceId) {
+      activeSidebarTagSource = sourceId || 'standard';
+      if (sourceId === 'standard' && workspaceMode === 'db') {
+        switchWorkspaceMode('plc', activePlcProgramId);
+        return;
+      }
+      renderSidebarTagTable();
+      renderDocsProjectTree();
+    }
+
     function openPlcDataBlock(dbId) {
       activeDataBlockId = dbId;
+      activeSidebarTagSource = dbId;
       switchWorkspaceMode('db', dbId);
     }
 
     function deletePlcDataBlock(dbId) {
       project.dataBlocks = (project.dataBlocks || []).filter(d => d.id !== dbId);
+      if (activeSidebarTagSource === dbId) {
+        activeSidebarTagSource = 'standard';
+      }
       if (activeDataBlockId === dbId) {
         activeDataBlockId = project.dataBlocks[0]?.id || null;
         switchWorkspaceMode('plc', activePlcProgramId);
@@ -4317,12 +4338,75 @@ END_FOR;`
       renderDocsProjectTree();
     }
 
-    // Render Bottom-Left Draggable PLC Tag Table + Print Tag Table
+    // Render Bottom-Left Draggable PLC Tag Table (Standard OR active Data Block) + Print Tag Table
     function renderSidebarTagTable() {
       const tbody = document.getElementById('sidebar-tag-tbody');
       const printTbody = document.getElementById('print-tag-tbody');
+      const titleEl = document.getElementById('sidebar-tags-title');
+      const col2El = document.getElementById('sidebar-tags-col2');
+      if (!tbody) return;
       tbody.innerHTML = '';
-      printTbody.innerHTML = '';
+      if (printTbody) printTbody.innerHTML = '';
+
+      // Always fill Print Table with Standard Tags
+      project.tags.forEach((tag) => {
+        if (!printTbody) return;
+        const pTr = document.createElement('tr');
+        pTr.className = 'border-b border-slate-200';
+        pTr.innerHTML = `
+          <td class="py-1 px-2 font-mono font-bold">${tag.name}</td>
+          <td class="py-1 px-2 font-mono text-sky-800">${tag.addr}</td>
+          <td class="py-1 px-2 font-mono">${tag.type}</td>
+          <td class="py-1 px-2 text-slate-600">${tag.comment || ''}</td>
+        `;
+        printTbody.appendChild(pTr);
+      });
+
+      const activeDb = getActiveSidebarDb();
+      if (activeDb) {
+        if (titleEl) titleEl.textContent = `🗄️ DB: ${activeDb.name || 'DB'} [DB${activeDb.dbNum || 1}]`;
+        if (col2El) col2El.textContent = 'DB-Symbol';
+
+        (activeDb.vars || []).forEach((v, idx) => {
+          const fullSym = `"${activeDb.name}"."${v.name}"`;
+          const tr = document.createElement('tr');
+          tr.className = 'draggable-tag-row border-b border-slate-200 bg-sky-50/40';
+          tr.draggable = true;
+          tr.title = `Ziehe ${fullSym} mit der Maus direkt auf einen Baustein-Eingang!`;
+
+          tr.ondragstart = (e) => {
+            e.dataTransfer.setData('application/x-tia-tag', fullSym);
+            e.dataTransfer.setData('text/plain', `TAG:${fullSym}`);
+          };
+
+          const simCtrl = v.type === 'Bool'
+            ? `<button onclick="project.dataBlocks.find(d=>d.id==='${activeDb.id}').vars[${idx}].val = !project.dataBlocks.find(d=>d.id==='${activeDb.id}').vars[${idx}].val; renderAll();" class="px-1.5 py-0.5 rounded-sm font-mono font-bold text-[10px] border ${v.val ? 'bg-emerald-100 text-emerald-800 border-emerald-400' : 'bg-slate-100 text-slate-600 border-slate-300'}">${v.val ? '1' : '0'}</button>`
+            : `<input type="number" step="any" value="${v.val ?? 0}" onchange="project.dataBlocks.find(d=>d.id==='${activeDb.id}').vars[${idx}].val = parseFloat(this.value)||0; renderAll();" class="w-14 border border-slate-300 rounded-sm px-1 py-0.5 font-mono font-bold text-[10px]">`;
+
+          tr.innerHTML = `
+            <td class="py-1 px-1 text-center text-teal-700 font-bold cursor-grab" title="Hier anpacken & auf Eingang ziehen">⠿</td>
+            <td class="py-1 px-1">
+              <input type="text" value="${v.name || ''}" onchange="project.dataBlocks.find(d=>d.id==='${activeDb.id}').vars[${idx}].name = this.value; renderAll();"
+                class="w-24 bg-transparent font-mono font-bold text-slate-900 focus:bg-white focus:outline-none text-[11px]">
+            </td>
+            <td class="py-1 px-1 font-mono font-semibold text-sky-700 text-[10px] truncate max-w-[95px]" title="${fullSym}">${fullSym}</td>
+            <td class="py-1 px-1">
+              <select onchange="project.dataBlocks.find(d=>d.id==='${activeDb.id}').vars[${idx}].type = this.value; renderAll();" class="bg-transparent font-mono text-slate-700 text-[10px]">
+                ${['Bool', 'Int', 'Real', 'Time'].map(t => `<option value="${t}" ${v.type === t ? 'selected' : ''}>${t}</option>`).join('')}
+              </select>
+            </td>
+            <td class="py-1 px-1">${simCtrl}</td>
+            <td class="py-1 px-1 text-right">
+              <button onclick="project.dataBlocks.find(d=>d.id==='${activeDb.id}').vars.splice(${idx}, 1); renderAll();" class="text-rose-600 hover:text-rose-800 font-bold text-[11px]" title="DB-Variable löschen">✕</button>
+            </td>
+          `;
+          tbody.appendChild(tr);
+        });
+        return;
+      }
+
+      if (titleEl) titleEl.textContent = '📋 Standard-Variablentabelle';
+      if (col2El) col2El.textContent = 'Adresse';
 
       project.tags.forEach((tag, idx) => {
         // 1. Interactive Sidebar Row (Draggable onto FUP pins!)
@@ -4374,17 +4458,6 @@ END_FOR;`
           </td>
         `;
         tbody.appendChild(tr);
-
-        // 2. Print Table Row
-        const pTr = document.createElement('tr');
-        pTr.className = 'border-b border-slate-200';
-        pTr.innerHTML = `
-          <td class="py-1 px-2 font-mono font-bold">${tag.name}</td>
-          <td class="py-1 px-2 font-mono text-sky-800">${tag.addr}</td>
-          <td class="py-1 px-2 font-mono">${tag.type}</td>
-          <td class="py-1 px-2 text-slate-600">${tag.comment || ''}</td>
-        `;
-        printTbody.appendChild(pTr);
       });
     }
 
@@ -4409,6 +4482,14 @@ END_FOR;`
       renderAll();
     }
     function addTagRow() {
+      const activeDb = getActiveSidebarDb();
+      if (activeDb) {
+        if (!Array.isArray(activeDb.vars)) activeDb.vars = [];
+        const idx = activeDb.vars.length + 1;
+        activeDb.vars.push({ id: uid('dbv'), name: `Variable_${idx}`, type: 'Bool', val: false, comment: '' });
+        renderAll();
+        return;
+      }
       const i = project.tags.length;
       project.tags.push({ name: `Variable_${i + 1}`, addr: `%I0.${i}`, type: 'Bool', val: false, comment: '' });
       renderSidebarTagTable();
@@ -7677,14 +7758,29 @@ END_FOR;`
             ));
           });
 
-          // 2b. Global Data Blocks [DB] (like HMI [DB2], Stoffliste [DB3])
+          // 2a. Standard-Variablentabelle (eigener Block unter Main, steuert Ansicht unten links)
           const dbsInFolder = (project.dataBlocks || []).filter(db => (db.folder || 'SPS / Automatisierung') === folderName);
+          if (progsInFolder.length > 0 || dbsInFolder.length > 0) {
+            const isStdActive = !getActiveSidebarDb();
+            itemsContainer.appendChild(mkRow(
+              '📋',
+              isStdActive ? 'Standard-Variablentabelle (unten aktiv)' : 'Standard-Variablentabelle',
+              isStdActive && workspaceMode !== 'db',
+              () => selectSidebarTagSource('standard'),
+              null,
+              ''
+            ));
+          }
+
+          // 2b. Global Data Blocks [DB] (like HMI [DB2], Stoffliste [DB3])
           dbsInFolder.forEach(db => {
             const isCur = workspaceMode === 'db' && activeDataBlockId === db.id;
+            const isSidebarActive = activeSidebarTagSource === db.id;
+            const label = `${db.name || 'DB'} [DB${db.dbNum || 1}]${isSidebarActive ? ' (unten aktiv)' : ''}`;
             itemsContainer.appendChild(mkRow(
               '🗄️',
-              `${db.name || 'DB'} [DB${db.dbNum || 1}]`,
-              isCur,
+              label,
+              isCur || isSidebarActive,
               () => openPlcDataBlock(db.id),
               () => deletePlcDataBlock(db.id),
               'Datenbaustein löschen'
