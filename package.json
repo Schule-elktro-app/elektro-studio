@@ -19,6 +19,7 @@
   "build": {
     "appId": "de.elektrostudio.app",
     "productName": "Elektro Studio",
+    "generateUpdatesFilesForAllChannels": true,
     "directories": {
       "output": "dist"
     },

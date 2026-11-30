@@ -24,7 +24,18 @@ jobs:
       - name: Install dependencies
         run: npm install
 
-      - name: Build & Publish Windows Installer (.exe) + Auto-Update (latest.yml)
+      - name: Build Windows Installer (.exe) + Auto-Update (latest.yml)
+        run: npx electron-builder --win --publish never
+
+      - name: Upload Release Assets reliably via GitHub CLI
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: npx electron-builder --win --publish always
+        run: |
+          $tag = "${{ github.ref_name }}"
+          if (-not $tag -or $tag -eq "main") { $tag = "v1.0.0" }
+          $exists = gh release view $tag 2>$null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $tag --title "Elektro Studio $tag" --notes "Elektro Studio Windows Installer & Auto-Update Release ($tag)"
+          }
+          $files = Get-ChildItem dist -File | Where-Object { $_.Extension -in ".exe", ".yml", ".blockmap" } | ForEach-Object { $_.FullName }
+          gh release upload $tag $files --clobber
