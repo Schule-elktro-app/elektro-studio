@@ -778,7 +778,7 @@
     <div class="bg-[#1a202c] px-3 py-1 flex items-center justify-between text-xs border-b border-slate-700">
       <div class="flex items-center gap-2">
         <span class="bg-[#009999] text-white font-black px-2 py-0.5 rounded-sm tracking-wider text-xs flex items-center gap-1">⚡ ELEKTRO STUDIO</span>
-        <span id="app-version-badge" class="bg-slate-700 text-teal-300 font-mono font-bold px-1.5 py-0.5 rounded-sm text-[10px]">v1.0.0</span>
+        <span id="app-version-badge" class="bg-slate-700 text-teal-300 font-mono font-bold px-1.5 py-0.5 rounded-sm text-[10px]">v1.1.1</span>
         <span class="font-semibold text-slate-200 hidden sm:inline">SPS (FUP/SCL), HMI, Elektro-CAD &amp; Mitschrift</span>
         <span class="text-slate-400 hidden lg:inline">| Geöffnet: <strong id="top-proj-label" class="text-teal-300">Elektro Studio</strong></span>
       </div>
@@ -1000,6 +1000,7 @@
                 <input type="file" accept=".pdf,image/*" class="hidden" onchange="uploadDocFile(event)">
               </label>
               <button onclick="addPlcProgram()" title="Neuen Main OB (FUP-Baustein) in dieses Fach anlegen" class="bg-sky-700 hover:bg-sky-800 text-white font-bold px-1.5 py-0.5 rounded text-[10px]">+ Main OB</button>
+              <button onclick="addPlcDataBlock()" title="Neuen Global-Datenbaustein [DB] in dieses Fach anlegen" class="bg-cyan-700 hover:bg-cyan-800 text-white font-bold px-1.5 py-0.5 rounded text-[10px]">+ DB</button>
               <button onclick="addHmiPanel()" title="Neues HMI-Panel in dieses Fach anlegen" class="bg-violet-700 hover:bg-violet-800 text-white font-bold px-1.5 py-0.5 rounded text-[10px]">+ Panel</button>
               <button onclick="addSplanSheet()" title="Neuen Elektro-Schaltplan (sPlan) in dieses Fach anlegen" class="bg-emerald-700 hover:bg-emerald-800 text-white font-bold px-1.5 py-0.5 rounded text-[10px]">+ sPlan</button>
             </div>
@@ -1154,6 +1155,7 @@
               <span class="bg-[#009999] text-white text-xs font-black px-2 py-0.5 rounded-sm">TIA FUP/SCL</span>
               <span class="text-xs font-bold uppercase tracking-wider text-slate-700">Baustein- &amp; Netzwerk-Editor</span>
               <button type="button" onclick="addPlcSubBlock()" class="no-print bg-indigo-700 hover:bg-indigo-800 text-white text-[11px] font-bold px-2 py-0.5 rounded-sm shadow-2xs" title="Neuen Funktionsbaustein (FB / FC) anlegen">+ FB / FC Baustein</button>
+              <button type="button" onclick="addPlcDataBlock()" class="no-print bg-sky-700 hover:bg-sky-800 text-white text-[11px] font-bold px-2 py-0.5 rounded-sm shadow-2xs" title="Neuen Global-Datenbaustein (z.B. HMI [DB2], Stoffliste [DB3]) anlegen">+ Datenbaustein [DB]</button>
             </div>
             <span id="print-date-label" class="text-xs font-mono text-slate-500"></span>
           </div>
@@ -1228,6 +1230,46 @@
           <button onclick="addSclNetwork()" class="bg-indigo-700 hover:bg-indigo-800 text-white font-bold text-xs px-4 py-2 rounded-sm shadow flex items-center gap-1.5">
             💻 Neues SCL-Netzwerk (mit Code-Vorlagen)
           </button>
+        </div>
+      </div>
+
+      <!-- =============================================================== -->
+      <!-- VIEW A2: GLOBAL DATENBAUSTEIN [DB] EDITOR (TIA PORTAL STIL)     -->
+      <!-- =============================================================== -->
+      <div id="db-editor-view" class="hidden space-y-3">
+        <div class="bg-white border border-slate-400 rounded-sm shadow-sm p-3">
+          <div class="flex flex-wrap items-center justify-between border-b border-slate-300 pb-2 mb-2.5 gap-2">
+            <div class="flex items-center gap-2">
+              <span class="bg-sky-700 text-white text-xs font-black px-2 py-0.5 rounded-sm">🗄️ DATENBAUSTEIN [DB]</span>
+              <input id="db-name-inp" type="text" oninput="renameActiveDataBlock(this.value)" class="border border-slate-300 rounded-sm px-2 py-0.5 text-xs font-bold text-slate-900 w-44" placeholder="z.B. HMI oder Stoffliste">
+              <span id="db-num-badge" class="bg-slate-200 border border-slate-400 text-slate-800 font-mono font-bold text-xs px-2 py-0.5 rounded-sm">DB2</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="addDbVarRow()" class="bg-[#009999] hover:bg-[#007777] text-white font-bold text-xs px-2.5 py-1 rounded-sm shadow-2xs">➕ Neue DB-Variable</button>
+              <button type="button" onclick="switchWorkspaceMode('plc', activePlcProgramId)" class="bg-slate-700 hover:bg-slate-800 text-white font-bold text-xs px-2.5 py-1 rounded-sm">⬅ Zurück zu FUP/SCL</button>
+            </div>
+          </div>
+
+          <div class="text-[11px] text-teal-900 bg-teal-50 border border-teal-300 rounded-sm px-2.5 py-1.5 mb-2.5">
+            💡 <strong>Tipp:</strong> Du kannst jede DB-Variable am Griff (<code>⠿</code>) packen und direkt auf einen FUP-Eingang oder ein HMI-Element ziehen – oder in SCL/FUP einfach z. B. <code id="db-usage-example" class="font-mono font-bold">"HMI"."Band Motor"</code> schreiben!
+          </div>
+
+          <div class="overflow-x-auto border border-slate-300 rounded-sm">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead class="bg-[#cbd5e1] border-b border-slate-400 text-slate-800">
+                <tr>
+                  <th class="py-1.5 px-2 w-7 text-center">⠿</th>
+                  <th class="py-1.5 px-2 font-bold">Name</th>
+                  <th class="py-1.5 px-2 font-bold">Symbol in FUP / SCL</th>
+                  <th class="py-1.5 px-2 font-bold w-24">Datentyp</th>
+                  <th class="py-1.5 px-2 font-bold w-28">Aktualwert (Live)</th>
+                  <th class="py-1.5 px-2 font-bold">Kommentar</th>
+                  <th class="py-1.5 px-2 w-8"></th>
+                </tr>
+              </thead>
+              <tbody id="db-vars-tbody" class="divide-y divide-slate-200 bg-white"></tbody>
+            </table>
+          </div>
         </div>
       </div>
 
@@ -2272,7 +2314,7 @@
       MOVE: { title: 'MOVE', subtitle: 'Wert kopieren', inputs: ['EN', 'IN'], outputs: ['OUT1', 'ENO'] },
       SEL: { title: 'SEL', subtitle: 'Binärauswahl', inputs: ['EN', 'G', 'IN0', 'IN1'], outputs: ['OUT', 'ENO'] },
       MUX: { title: 'MUX', subtitle: 'Multiplexer', canGrow: true, inputs: ['EN', 'K', 'IN1', 'IN2'], outputs: ['OUT', 'ENO'] },
-      CALL_FB: { title: 'CALL FB', subtitle: 'Unterbaustein', hasInstance: true, defaultInstance: 'FB1', inputs: ['EN', 'IN'], outputs: ['OUT', 'ENO'] }
+      CALL_FB: { title: 'FB1', subtitle: 'Baustein-Aufruf', hasInstance: true, defaultInstance: '%DB4 "Mischer_DB"', inputs: ['EN'], outputs: ['ENO'] }
     };
 
     let uidCounter = 500;
@@ -2297,6 +2339,7 @@
 
     // Multiple Main OBs, HMI Panels & sPlan Schematics – each belongs to a school subject folder
     let activePlcProgramId = null;
+    let activeDataBlockId = null;
     let activeHmiPanelId = null;
     let activeSplanId = null;
 
@@ -2341,7 +2384,23 @@
             : { id: uid('spl'), name: 'Schaltplan_1 (Selbsthaltung)', folder: electroFolder, meta: { title: 'Selbsthaltung Motor M1', author: '', className: electroFolder, drawingNo: 'E-01', sheetNo: '1/1' }, comps: [], wires: [] }
         ];
       }
+      if (!Array.isArray(project.dataBlocks)) {
+        project.dataBlocks = [
+          {
+            id: uid('db'),
+            dbNum: 2,
+            name: 'HMI',
+            folder: primaryFolder,
+            vars: [
+              { id: uid('dbv'), name: 'Ein', type: 'Bool', val: false, comment: 'HMI Start-Taster' },
+              { id: uid('dbv'), name: 'Aus', type: 'Bool', val: false, comment: 'HMI Stopp-Taster' },
+              { id: uid('dbv'), name: 'Band Motor', type: 'Bool', val: false, comment: 'Bandmotor über HMI' }
+            ]
+          }
+        ];
+      }
       if (!project.plcPrograms.some(p => p.id === activePlcProgramId)) activePlcProgramId = project.plcPrograms[0].id;
+      if (project.dataBlocks.length && !project.dataBlocks.some(d => d.id === activeDataBlockId)) activeDataBlockId = project.dataBlocks[0].id;
       if (!project.hmiPanels.some(p => p.id === activeHmiPanelId)) activeHmiPanelId = project.hmiPanels[0].id;
       if (!project.splanSheets.some(s => s.id === activeSplanId)) activeSplanId = project.splanSheets[0].id;
       bindActiveTiaData();
@@ -2890,10 +2949,32 @@
     // =========================================================================
     function findTag(str) {
       if (!str) return null;
-      const clean = str.trim().replace(/^"|"$/g, '');
-      return project.tags.find(
+      const raw = String(str).trim();
+      const clean = raw.replace(/^"|"$/g, '');
+      const direct = project.tags.find(
         t => t.name.toLowerCase() === clean.toLowerCase() || t.addr.toLowerCase() === clean.toLowerCase()
       );
+      if (direct) return direct;
+
+      // Support TIA Portal Global DB syntax: "HMI"."Band Motor" or HMI.Band Motor or DB2.Band Motor
+      if (raw.includes('.')) {
+        const dotMatch = raw.match(/^"?([^".]+)"?\."?([^"]+)"?$/);
+        if (dotMatch) {
+          const dbPart = dotMatch[1].trim().toLowerCase();
+          const varPart = dotMatch[2].trim().toLowerCase();
+          for (const db of (project.dataBlocks || [])) {
+            const dbNameMatch = (db.name || '').toLowerCase() === dbPart || (`db${db.dbNum}`).toLowerCase() === dbPart;
+            if (dbNameMatch) {
+              const foundVar = (db.vars || []).find(v => (v.name || '').toLowerCase() === varPart);
+              if (foundVar) {
+                if (!foundVar.addr) foundVar.addr = `DB${db.dbNum}`;
+                return foundVar;
+              }
+            }
+          }
+        }
+      }
+      return null;
     }
 
     function parseIecTimeMs(val) {
@@ -3065,6 +3146,121 @@ END_FOR;`
           .replace(/\b(\d+(?:\.\d+)?)\b/g, '<span class="scl-num">$1</span>');
         return codePart + cmtPart;
       }).join('\n');
+    }
+
+    function updateCallFbTarget(netId, blockId, targetProgId) {
+      const net = project.networks.find(n => n.id === netId);
+      const b = net?.blocks.find(x => x.id === blockId);
+      if (b) {
+        b.targetProgramId = targetProgId;
+        renderAll();
+      }
+    }
+
+    function addPlcDataBlock() {
+      const folder = project.plcPrograms?.find(p => p.id === activePlcProgramId)?.folder || activeDocFolder || 'SPS / Automatisierung';
+      const maxNum = (project.dataBlocks || []).reduce((m, d) => Math.max(m, d.dbNum || 1), 1);
+      const nextNum = maxNum + 1;
+      const dbName = prompt(`Name des neuen Datenbausteins [DB${nextNum}] (z.B. HMI, Stoffliste, Parameter):`, `Daten_${nextNum}`);
+      if (!dbName || !dbName.trim()) return;
+      const newDb = {
+        id: uid('db'),
+        dbNum: nextNum,
+        name: dbName.trim(),
+        folder: folder,
+        vars: [
+          { id: uid('dbv'), name: 'Variable_1', type: 'Bool', val: false, comment: 'Erste DB-Variable' }
+        ]
+      };
+      if (!Array.isArray(project.dataBlocks)) project.dataBlocks = [];
+      project.dataBlocks.push(newDb);
+      openPlcDataBlock(newDb.id);
+    }
+
+    function openPlcDataBlock(dbId) {
+      activeDataBlockId = dbId;
+      switchWorkspaceMode('db', dbId);
+    }
+
+    function deletePlcDataBlock(dbId) {
+      project.dataBlocks = (project.dataBlocks || []).filter(d => d.id !== dbId);
+      if (activeDataBlockId === dbId) {
+        activeDataBlockId = project.dataBlocks[0]?.id || null;
+        switchWorkspaceMode('plc', activePlcProgramId);
+      } else {
+        renderAll();
+      }
+    }
+
+    function renameActiveDataBlock(newName) {
+      const db = (project.dataBlocks || []).find(d => d.id === activeDataBlockId);
+      if (db && newName.trim()) {
+        db.name = newName.trim();
+        const ex = document.getElementById('db-usage-example');
+        if (ex && db.vars?.[0]) ex.textContent = `"${db.name}"."${db.vars[0].name}"`;
+        renderDocsProjectTree();
+      }
+    }
+
+    function addDbVarRow() {
+      const db = (project.dataBlocks || []).find(d => d.id === activeDataBlockId);
+      if (!db) return;
+      if (!Array.isArray(db.vars)) db.vars = [];
+      const idx = db.vars.length + 1;
+      db.vars.push({ id: uid('dbv'), name: `Variable_${idx}`, type: 'Bool', val: false, comment: '' });
+      renderDataBlockView();
+    }
+
+    function removeDbVarRow(varIdx) {
+      const db = (project.dataBlocks || []).find(d => d.id === activeDataBlockId);
+      if (!db || !Array.isArray(db.vars)) return;
+      db.vars.splice(varIdx, 1);
+      renderDataBlockView();
+    }
+
+    function renderDataBlockView() {
+      if (workspaceMode !== 'db') return;
+      const db = (project.dataBlocks || []).find(d => d.id === activeDataBlockId) || project.dataBlocks?.[0];
+      if (!db) return;
+      const nameInp = document.getElementById('db-name-inp');
+      if (nameInp && document.activeElement !== nameInp) nameInp.value = db.name || '';
+      const numBadge = document.getElementById('db-num-badge');
+      if (numBadge) numBadge.textContent = `DB${db.dbNum || 1}`;
+      const ex = document.getElementById('db-usage-example');
+      if (ex && db.vars?.[0]) ex.textContent = `"${db.name}"."${db.vars[0].name}"`;
+
+      const tbody = document.getElementById('db-vars-tbody');
+      if (!tbody) return;
+      tbody.innerHTML = '';
+      (db.vars || []).forEach((v, idx) => {
+        const fullSym = `"${db.name}"."${v.name}"`;
+        const tr = document.createElement('tr');
+        tr.className = 'draggable-tag-row hover:bg-teal-50/60';
+        tr.draggable = true;
+        tr.title = `Ziehe ${fullSym} auf einen FUP-Eingang oder ein HMI-Objekt!`;
+        tr.ondragstart = (e) => {
+          e.dataTransfer.setData('application/x-tia-tag', fullSym);
+          e.dataTransfer.setData('text/plain', `TAG:${fullSym}`);
+        };
+        const valCtrl = v.type === 'Bool'
+          ? `<button type="button" onclick="project.dataBlocks.find(d=>d.id==='${db.id}').vars[${idx}].val = !project.dataBlocks.find(d=>d.id==='${db.id}').vars[${idx}].val; renderAll();" class="px-2 py-0.5 rounded-sm font-mono font-bold text-xs border ${v.val ? 'bg-emerald-100 text-emerald-800 border-emerald-400' : 'bg-slate-100 text-slate-600 border-slate-300'}">${v.val ? 'TRUE (1)' : 'FALSE (0)'}</button>`
+          : `<input type="number" step="any" value="${v.val ?? 0}" onchange="project.dataBlocks.find(d=>d.id==='${db.id}').vars[${idx}].val = parseFloat(this.value)||0; renderAll();" class="w-24 border border-slate-300 rounded-sm px-1.5 py-0.5 font-mono font-bold text-xs">`;
+
+        tr.innerHTML = `
+          <td class="py-1.5 px-2 text-center text-teal-700 font-bold cursor-grab">⠿</td>
+          <td class="py-1.5 px-2"><input type="text" value="${v.name || ''}" onchange="project.dataBlocks.find(d=>d.id==='${db.id}').vars[${idx}].name = this.value; renderAll();" class="w-full border border-slate-200 rounded-sm px-1.5 py-0.5 font-mono font-bold text-slate-900"></td>
+          <td class="py-1.5 px-2 font-mono text-[11px] text-sky-800 font-semibold">${fullSym}</td>
+          <td class="py-1.5 px-2">
+            <select onchange="project.dataBlocks.find(d=>d.id==='${db.id}').vars[${idx}].type = this.value; renderDataBlockView();" class="border border-slate-300 rounded-sm px-1 py-0.5 font-mono text-xs">
+              ${['Bool', 'Int', 'Real', 'Time'].map(tp => `<option value="${tp}" ${v.type === tp ? 'selected' : ''}>${tp}</option>`).join('')}
+            </select>
+          </td>
+          <td class="py-1.5 px-2">${valCtrl}</td>
+          <td class="py-1.5 px-2"><input type="text" value="${v.comment || ''}" onchange="project.dataBlocks.find(d=>d.id==='${db.id}').vars[${idx}].comment = this.value;" class="w-full border border-slate-200 rounded-sm px-1.5 py-0.5 text-slate-700" placeholder="Kommentar..."></td>
+          <td class="py-1.5 px-2 text-right"><button type="button" onclick="removeDbVarRow(${idx})" class="text-rose-600 hover:text-rose-800 font-bold">✕</button></td>
+        `;
+        tbody.appendChild(tr);
+      });
     }
 
     function addPlcSubBlock() {
@@ -3816,17 +4012,17 @@ END_FOR;`
             outValues[`${b.id}:Q`] = vl < mn || vl > mx;
           } else if (b.type === 'CALL_FB') {
             const en = checkEn();
-            const targetName = String(b.instance || '').trim().toLowerCase();
             const targetProg = (project.plcPrograms || []).find(p =>
               p.id !== activePlcProgramId &&
-              ((p.meta?.block || '').toLowerCase().includes(targetName) || (p.meta?.project || '').toLowerCase() === targetName)
+              (p.id === b.targetProgramId ||
+               (b.instance && ((p.meta?.block || '').toLowerCase().includes(String(b.instance).toLowerCase()) ||
+                               (p.meta?.project || '').toLowerCase() === String(b.instance).toLowerCase())))
             );
             if (en && targetProg && !net._callingSub) {
               net._callingSub = true;
               (targetProg.networks || []).forEach(subNet => evaluateNetwork(subNet));
               net._callingSub = false;
             }
-            outValues[`${b.id}:OUT`] = en ? getIn('IN') : 0;
             outValues[`${b.id}:ENO`] = en;
           } else if (b.type === 'ASSIGN' || b.type === 'SET' || b.type === 'RESET') {
             const rawIn = getIn('IN');
@@ -4008,6 +4204,7 @@ END_FOR;`
       renderNetworks();
       renderHmiView();
       renderDocView();
+      if (typeof renderDataBlockView === 'function') renderDataBlockView();
       if (typeof renderSplanView === 'function') renderSplanView();
       if (typeof initRightSidebarCollapsibleFolders === 'function') initRightSidebarCollapsibleFolders();
       renderSidebarTagTable();
@@ -4354,7 +4551,7 @@ END_FOR;`
           const isOutTrue = onlineMode && hasActiveOut;
 
           const isCoil = (b.type === 'ASSIGN' || b.type === 'SET' || b.type === 'RESET');
-          const isWide = (b.type === 'TON' || b.type === 'TOF' || b.type === 'TP' || b.type === 'CTU' || b.type === 'CTD' || b.type === 'CTUD' || b.type === 'CALCULATE' || b.type === 'NORM_X' || b.type === 'SCALE_X' || b.type === 'IN_RANGE' || b.type === 'OUT_RANGE');
+          const isWide = (b.type === 'CALL_FB' || b.type === 'TON' || b.type === 'TOF' || b.type === 'TP' || b.type === 'CTU' || b.type === 'CTD' || b.type === 'CTUD' || b.type === 'CALCULATE' || b.type === 'NORM_X' || b.type === 'SCALE_X' || b.type === 'IN_RANGE' || b.type === 'OUT_RANGE');
           const bEl = document.createElement('div');
           bEl.className = `tia-block ${isCoil ? 'tia-block-coil' : (isWide ? 'tia-block-wide' : '')} ${isSelected ? 'selected' : ''} ${onlineMode ? (isOutTrue ? 'online-active' : 'online-inactive') : ''}`;
           bEl.style.left = b.x + 'px';
@@ -4420,16 +4617,41 @@ END_FOR;`
             : '';
           const showSub = (b.type === 'TON' || b.type === 'TOF' || b.type === 'TP' || b.type === 'CTU' || b.type === 'CTD' || b.type === 'CTUD' || b.type.startsWith('CMP_'));
           const subLabel = (b.type === 'TON' || b.type === 'TOF' || b.type === 'TP') ? 'Time' : (b.type.startsWith('CMP_') ? 'Int' : '');
-          bHead.innerHTML = `
-            <div class="flex flex-col items-center justify-center leading-tight w-full px-3">
-              <span class="font-sans text-[12px] font-extrabold text-slate-900">${def.title}</span>
-              ${showSub && subLabel ? `<span class="text-[10px] font-semibold text-slate-700">${subLabel}</span>` : ''}
-              ${timerEtBadge || counterCvBadge ? `<div class="mt-0.5">${timerEtBadge}${counterCvBadge}</div>` : ''}
-            </div>
-            <button type="button" onclick="event.stopPropagation(); deleteSingleBlock('${net.id}', '${b.id}')"
-              title="Baustein löschen"
-              class="tia-block-del-btn no-print hover:bg-rose-600 hover:text-white text-slate-600 rounded-sm px-1 text-[9px] font-bold leading-tight">✕</button>
-          `;
+          if (b.type === 'CALL_FB') {
+            const subProgs = (project.plcPrograms || []).filter(p => p.id !== activePlcProgramId);
+            const targetProg = subProgs.find(p => p.id === b.targetProgramId) || subProgs[0];
+            if (targetProg && !b.targetProgramId) b.targetProgramId = targetProg.id;
+            const callLabel = targetProg ? (targetProg.meta?.block || targetProg.meta?.project || 'FB1') : 'Kein FB/FC';
+            bHead.style.background = 'linear-gradient(180deg, #9fb2c9 0%, #8ca3bf 100%)';
+            bHead.innerHTML = `
+              <div class="flex flex-col items-center justify-center leading-tight w-full px-2 py-0.5">
+                <select onchange="event.stopPropagation(); updateCallFbTarget('${net.id}', '${b.id}', this.value)"
+                  onclick="event.stopPropagation()"
+                  class="w-full bg-transparent text-center font-sans text-[11px] font-extrabold text-slate-950 outline-none cursor-pointer truncate" title="Welchen FB / FC aufrufen?">
+                  ${subProgs.length ? subProgs.map(sp => `<option value="${sp.id}" ${sp.id === targetProg?.id ? 'selected' : ''}>${sp.meta?.block || sp.meta?.project}</option>`).join('') : '<option value="">-- Erst + FB/FC anlegen --</option>'}
+                </select>
+                ${targetProg ? `<button type="button" onclick="event.stopPropagation(); openPlcProgram('${targetProg.id}')" class="no-print mt-0.5 text-[9px] font-bold text-sky-950 bg-white/75 hover:bg-white px-1.5 rounded-sm border border-slate-500">📂 Öffnen ↪</button>` : ''}
+              </div>
+              <button type="button" onclick="event.stopPropagation(); deleteSingleBlock('${net.id}', '${b.id}')"
+                title="Baustein löschen"
+                class="tia-block-del-btn no-print hover:bg-rose-600 hover:text-white text-slate-600 rounded-sm px-1 text-[9px] font-bold leading-tight">✕</button>
+            `;
+            bEl.ondblclick = (e) => {
+              e.stopPropagation();
+              if (targetProg) openPlcProgram(targetProg.id);
+            };
+          } else {
+            bHead.innerHTML = `
+              <div class="flex flex-col items-center justify-center leading-tight w-full px-3">
+                <span class="font-sans text-[12px] font-extrabold text-slate-900">${def.title}</span>
+                ${showSub && subLabel ? `<span class="text-[10px] font-semibold text-slate-700">${subLabel}</span>` : ''}
+                ${timerEtBadge || counterCvBadge ? `<div class="mt-0.5">${timerEtBadge}${counterCvBadge}</div>` : ''}
+              </div>
+              <button type="button" onclick="event.stopPropagation(); deleteSingleBlock('${net.id}', '${b.id}')"
+                title="Baustein löschen"
+                class="tia-block-del-btn no-print hover:bg-rose-600 hover:text-white text-slate-600 rounded-sm px-1 text-[9px] font-bold leading-tight">✕</button>
+            `;
+          }
 
           bHead.onmousedown = (e) => {
             if (e.button !== 0) return;
@@ -5266,7 +5488,9 @@ END_FOR;`
       document.body.classList.remove('mode-plc', 'mode-hmi', 'mode-doc', 'mode-splan');
       document.body.classList.add('mode-' + (mode || 'plc'));
 
+      if (mode === 'db' && targetId) activeDataBlockId = targetId;
       const plcView = document.getElementById('plc-editor-view');
+      const dbView = document.getElementById('db-editor-view');
       const hmiView = document.getElementById('hmi-editor-view');
       const docView = document.getElementById('doc-editor-view');
       const splanView = document.getElementById('splan-editor-view');
@@ -5284,6 +5508,7 @@ END_FOR;`
       if (plcToolbarGroup) plcToolbarGroup.classList.toggle('hidden', mode !== 'plc');
 
       plcView.classList.add('hidden');
+      if (dbView) dbView.classList.add('hidden');
       hmiView.classList.add('hidden');
       docView.classList.add('hidden');
       if (splanView) splanView.classList.add('hidden');
@@ -5315,6 +5540,12 @@ END_FOR;`
         if (splanTools) splanTools.classList.remove('hidden');
         rightTitle.textContent = 'Elektro-Symbole (DIN EN 60617)';
         if (printBtn) printBtn.innerHTML = '🖨️ Schaltplan &amp; Bauteilliste als PDF';
+        navPlc.className = 'cursor-pointer px-2 py-1 rounded hover:bg-slate-300 text-slate-800 flex items-center gap-1.5';
+      } else if (mode === 'db') {
+        if (dbView) dbView.classList.remove('hidden');
+        if (rightSidebar) rightSidebar.classList.add('hidden');
+        if (leftTagsPane) leftTagsPane.classList.remove('hidden');
+        if (printBtn) printBtn.innerHTML = '🖨️ Datenbaustein als PDF';
         navPlc.className = 'cursor-pointer px-2 py-1 rounded hover:bg-slate-300 text-slate-800 flex items-center gap-1.5';
       } else {
         plcView.classList.remove('hidden');
@@ -6429,7 +6660,13 @@ END_FOR;`
         return;
       }
 
-      const tagOptions = project.tags.map(t => `<option value="${t.name}" ${w.tag === t.name ? 'selected' : ''}>${t.name} (${t.addr} - ${t.type})</option>`).join('');
+      const dbTagOptions = (project.dataBlocks || []).flatMap(db =>
+        (db.vars || []).map(v => {
+          const fullSym = `"${db.name}"."${v.name}"`;
+          return `<option value='${fullSym.replace(/'/g, "&#39;")}' ${w.tag === fullSym ? 'selected' : ''}>🗄️ ${fullSym} (DB${db.dbNum} - ${v.type})</option>`;
+        })
+      ).join('');
+      const tagOptions = project.tags.map(t => `<option value="${t.name}" ${w.tag === t.name ? 'selected' : ''}>${t.name} (${t.addr} - ${t.type})</option>`).join('') + dbTagOptions;
       const screenOptions = project.hmiScreens.map(s => `<option value="${s.id}" ${w.targetScreenId === s.id ? 'selected' : ''}>${s.name}</option>`).join('');
       const hasScale = (w.type === 'BAR' || w.type === 'TANK' || w.type === 'GAUGE' || w.type === 'SLIDER' || w.type === 'IO_FIELD');
       const noTag = (w.type === 'LABEL' || w.type === 'NAV_BTN' || w.type === 'FRAME');
@@ -7345,6 +7582,20 @@ END_FOR;`
               () => openPlcProgram(p.id),
               project.plcPrograms.length > 1 ? () => deletePlcProgram(p.id) : null,
               'Main OB löschen'
+            ));
+          });
+
+          // 2b. Global Data Blocks [DB] (like HMI [DB2], Stoffliste [DB3])
+          const dbsInFolder = (project.dataBlocks || []).filter(db => (db.folder || 'SPS / Automatisierung') === folderName);
+          dbsInFolder.forEach(db => {
+            const isCur = workspaceMode === 'db' && activeDataBlockId === db.id;
+            itemsContainer.appendChild(mkRow(
+              '🗄️',
+              `${db.name || 'DB'} [DB${db.dbNum || 1}]`,
+              isCur,
+              () => openPlcDataBlock(db.id),
+              () => deletePlcDataBlock(db.id),
+              'Datenbaustein löschen'
             ));
           });
 
