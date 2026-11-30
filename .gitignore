@@ -1,0 +1,4 @@
+node_modules/
+dist/
+*.log
+assets/make_icon.ps1
