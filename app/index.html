@@ -4,12 +4,17 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Elektro Studio</title>
-  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="./vendor/tailwindcss.min.js" onerror="var s=document.createElement('script');s.src='https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js';document.head.appendChild(s);"></script>
+  <script src="./vendor/pdf.min.js" onerror="var s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';document.head.appendChild(s);"></script>
   <script>
-    if (window.pdfjsLib) {
-      window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-    }
+    window.addEventListener('DOMContentLoaded', function() {
+      if (window.pdfjsLib) {
+        var isLocal = location.protocol === 'file:' || Boolean(window.elektroStudioDesktop);
+        window.pdfjsLib.GlobalWorkerOptions.workerSrc = isLocal
+          ? './vendor/pdf.worker.min.js'
+          : 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+      }
+    });
   </script>
   <style>
     * {
@@ -269,7 +274,7 @@
       border-color: #f87171;
     }
 
-    /* SCL Code Editor Gutter & Styling */
+    /* SCL Code Editor Gutter & Syntax Highlighting Overlay */
     .scl-editor-wrap {
       display: flex;
       background: #ffffff;
@@ -289,8 +294,32 @@
       line-height: 1.5;
       flex-shrink: 0;
     }
-    .scl-textarea {
+    .scl-code-stack {
+      position: relative;
       flex: 1;
+      min-height: 170px;
+      overflow: hidden;
+      background: #ffffff;
+    }
+    .scl-highlight-pre {
+      position: absolute;
+      inset: 0;
+      margin: 0;
+      padding: 8px 10px;
+      font-family: "Consolas", "Courier New", monospace;
+      font-size: 12px;
+      line-height: 1.5;
+      tab-size: 4;
+      white-space: pre;
+      overflow: hidden;
+      pointer-events: none;
+      color: #0f172a;
+    }
+    .scl-textarea {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      height: 100%;
       min-height: 170px;
       padding: 8px 10px;
       border: none;
@@ -299,12 +328,28 @@
       font-family: "Consolas", "Courier New", monospace;
       font-size: 12px;
       line-height: 1.5;
-      color: #0f172a;
-      background: #ffffff;
+      color: transparent;
+      caret-color: #0f172a;
+      background: transparent;
       tab-size: 4;
       white-space: pre;
-      overflow-x: auto;
+      overflow: auto;
     }
+    .scl-kw { color: #0000ff; font-weight: 700; }
+    .scl-cmt { color: #15803d; font-style: italic; }
+    .scl-tag { color: #9a3412; font-weight: 600; }
+    .scl-loc { color: #6d28d9; font-weight: 600; }
+    .scl-num { color: #0369a1; font-weight: 600; }
+
+    /* Dark Mode Overrides */
+    body.dark-theme { background-color: #0f172a !important; color: #e2e8f0; }
+    body.dark-theme #left-sidebar-pane,
+    body.dark-theme #right-sidebar-pane { background-color: #1e293b !important; border-color: #334155 !important; color: #e2e8f0; }
+    body.dark-theme #left-bottom-tags-pane,
+    body.dark-theme #left-bottom-doc-pane,
+    body.dark-theme #left-bottom-splan-pane { background-color: #0f172a !important; color: #e2e8f0; }
+    body.dark-theme main,
+    body.dark-theme #main-workspace-scroll { background-color: #111827 !important; }
 
     /* Online Pin Port Status Colors */
     .tia-port-online-true {
@@ -798,7 +843,9 @@
         <span id="autosave-badge" class="bg-emerald-950/90 text-emerald-300 border border-emerald-700 px-2.5 py-1 rounded-sm text-xs font-mono flex items-center gap-1" title="Alle Änderungen (Fächer, PDFs, FUP/SCL, HMI &amp; Schaltpläne) werden automatisch dauerhaft gespeichert">
           ☁️ Auto-Save aktiv
         </span>
-        <button type="button" id="btn-app-updates" onclick="openAppUpdatesModal()" class="bg-slate-700 hover:bg-slate-600 border border-slate-500 text-white px-2.5 py-1 rounded-sm text-xs font-bold flex items-center gap-1" title="App-Version, Speicherort &amp; Updates prüfen">
+        <button type="button" id="btn-theme-toggle" onclick="toggleAppDarkMode()" class="bg-slate-700 hover:bg-slate-600 border border-slate-500 text-white px-2 py-1 rounded-sm text-xs font-bold" title="Hell / Dunkel umschalten">🌙</button>
+        <button type="button" onclick="toggleAppFullscreen()" class="bg-slate-700 hover:bg-slate-600 border border-slate-500 text-white px-2 py-1 rounded-sm text-xs font-bold" title="Vollbild (F11)">⛶</button>
+        <button type="button" id="btn-app-updates" onclick="openAppUpdatesModal()" class="bg-slate-700 hover:bg-slate-600 border border-slate-500 text-white px-2.5 py-1 rounded-sm text-xs font-bold flex items-center gap-1" title="App-Version, Backup-Verlauf &amp; Updates prüfen">
           🔄 Updates
         </button>
         <button id="btn-print-main" onclick="printPDFDocument()" class="bg-[#009999] hover:bg-[#007777] border border-teal-400 text-white px-3 py-1 rounded-sm text-xs font-bold shadow flex items-center gap-1.5">
@@ -850,6 +897,11 @@
           </div>
         </div>
 
+        <div class="bg-amber-50 border border-amber-300 rounded-sm p-2.5 space-y-1.5">
+          <div class="font-bold text-amber-950">🕒 Auto-Backup Verlauf (Letzte 5 Speicherstände)</div>
+          <div id="modal-backup-history-list" class="space-y-1 max-h-28 overflow-y-auto text-[11px]"></div>
+        </div>
+
         <div class="border-t border-slate-200 pt-2.5 flex flex-wrap gap-2 justify-between items-center">
           <button type="button" onclick="openManualReleasesPage()" class="bg-slate-200 hover:bg-slate-300 text-slate-900 font-bold px-2.5 py-1 rounded-sm text-[11px]">
             🌐 Download-Seite (Releases)
@@ -857,6 +909,48 @@
           <button type="button" id="btn-manual-exe-update" onclick="triggerManualExeInstall()" class="hidden bg-amber-600 hover:bg-amber-700 text-white font-bold px-2.5 py-1 rounded-sm text-[11px]">
             📦 .exe Update-Datei wählen
           </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ELEKTROTECHNIK FORMEL-RECHNER MODAL -->
+  <div id="etech-calc-modal" class="hidden no-print fixed inset-0 z-[500] bg-slate-950/60 flex items-center justify-center p-4">
+    <div class="bg-white border-2 border-slate-700 rounded shadow-2xl max-w-md w-full overflow-hidden text-xs">
+      <div class="bg-[#1a202c] text-white px-4 py-2 flex items-center justify-between border-b border-slate-700">
+        <span class="font-bold text-sm">🧮 Elektrotechnik Formel-Rechner</span>
+        <button type="button" onclick="closeETechCalcModal()" class="text-slate-300 hover:text-white font-bold text-sm px-1">✕</button>
+      </div>
+      <div class="p-4 space-y-3 text-slate-800">
+        <div>
+          <label class="font-bold text-slate-600 block mb-1">Formel auswählen:</label>
+          <select id="etech-formula-sel" onchange="calcETechFormula()" class="w-full border border-slate-300 rounded px-2 py-1 font-bold">
+            <option value="OHM">Ohmsches Gesetz: U = R · I</option>
+            <option value="POWER_3P">Drehstrom-Wirkleistung: P = √3 · U · I · cos(φ)</option>
+            <option value="STAR_DELTA">Stern / Dreieck: U_L = √3 · U_Str</option>
+            <option value="MOTOR_I">Motorstrom aus Leistung: I = P / (√3 · U · cos(φ) · η)</option>
+          </select>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label id="etech-lbl-a" class="font-bold text-slate-600 block mb-0.5">Widerstand R (Ω)</label>
+            <input id="etech-inp-a" type="number" step="any" value="100" oninput="calcETechFormula()" class="w-full border border-slate-300 rounded px-2 py-1 font-mono font-bold">
+          </div>
+          <div>
+            <label id="etech-lbl-b" class="font-bold text-slate-600 block mb-0.5">Strom I (A)</label>
+            <input id="etech-inp-b" type="number" step="any" value="2.3" oninput="calcETechFormula()" class="w-full border border-slate-300 rounded px-2 py-1 font-mono font-bold">
+          </div>
+          <div id="etech-wrap-c" class="hidden">
+            <label id="etech-lbl-c" class="font-bold text-slate-600 block mb-0.5">cos(φ)</label>
+            <input id="etech-inp-c" type="number" step="any" value="0.85" oninput="calcETechFormula()" class="w-full border border-slate-300 rounded px-2 py-1 font-mono font-bold">
+          </div>
+        </div>
+        <div class="bg-teal-50 border border-teal-300 rounded p-2.5">
+          <div class="text-[10px] font-bold text-teal-800 uppercase">Ergebnis &amp; Rechenweg:</div>
+          <div id="etech-result-box" class="font-mono font-bold text-sm text-teal-950 mt-1">U = 230.00 V</div>
+        </div>
+        <div class="flex justify-end gap-2">
+          <button type="button" onclick="insertETechResultIntoDoc()" class="bg-[#009999] hover:bg-[#007777] text-white font-bold px-3 py-1.5 rounded-sm">📝 Ergebnis ins Arbeitsblatt einfügen</button>
         </div>
       </div>
     </div>
@@ -928,9 +1022,16 @@
             </div>
             <div class="text-xs text-teal-800 font-semibold">⠿ Am Griff packen &amp; auf Eingang ziehen!</div>
           </div>
-          <button type="button" onclick="event.stopPropagation(); addTagRow()" class="bg-[#009999] hover:bg-[#007777] text-white px-2 py-0.5 rounded-sm text-xs font-bold shadow-sm">
-            + Variable
-          </button>
+          <div class="flex items-center gap-1" onclick="event.stopPropagation()">
+            <button type="button" onclick="exportPlcTagsCSV()" class="bg-slate-200 hover:bg-slate-300 text-slate-800 border border-slate-400 px-1.5 py-0.5 rounded-sm text-[10px] font-bold" title="Variablentabelle als CSV/Excel exportieren">📤 CSV</button>
+            <label class="bg-slate-200 hover:bg-slate-300 text-slate-800 border border-slate-400 px-1.5 py-0.5 rounded-sm text-[10px] font-bold cursor-pointer" title="Variablentabelle aus CSV importieren">
+              📥 CSV
+              <input type="file" accept=".csv,.txt" class="hidden" onchange="importPlcTagsCSV(event)">
+            </label>
+            <button type="button" onclick="addTagRow()" class="bg-[#009999] hover:bg-[#007777] text-white px-2 py-0.5 rounded-sm text-xs font-bold shadow-sm">
+              + Variable
+            </button>
+          </div>
         </div>
 
         <div id="left-sec-body-tags" class="flex-1 flex flex-col overflow-hidden">
@@ -1050,8 +1151,9 @@
         <div class="bg-white border border-slate-400 rounded-sm shadow-sm p-3">
           <div class="flex flex-wrap items-center justify-between border-b border-slate-300 pb-2 mb-2.5 gap-2">
             <div class="flex items-center gap-2">
-              <span class="bg-[#009999] text-white text-xs font-black px-2 py-0.5 rounded-sm">SCHULE</span>
-              <span class="text-xs font-bold uppercase tracking-wider text-slate-700">FUP Programm- &amp; Übungsdokumentation</span>
+              <span class="bg-[#009999] text-white text-xs font-black px-2 py-0.5 rounded-sm">TIA FUP/SCL</span>
+              <span class="text-xs font-bold uppercase tracking-wider text-slate-700">Baustein- &amp; Netzwerk-Editor</span>
+              <button type="button" onclick="addPlcSubBlock()" class="no-print bg-indigo-700 hover:bg-indigo-800 text-white text-[11px] font-bold px-2 py-0.5 rounded-sm shadow-2xs" title="Neuen Funktionsbaustein (FB / FC) anlegen">+ FB / FC Baustein</button>
             </div>
             <span id="print-date-label" class="text-xs font-mono text-slate-500"></span>
           </div>
@@ -1112,6 +1214,7 @@
           <button onclick="spawnBlockInActiveNet('CTU')" class="bg-white hover:bg-slate-100 border border-slate-300 px-2 py-0.5 rounded-sm font-mono font-bold text-slate-800" title="Vorwärtszähler">CTU</button>
           <button onclick="spawnBlockInActiveNet('CMP_EQ')" class="bg-white hover:bg-slate-100 border border-slate-300 px-2 py-0.5 rounded-sm font-mono font-bold text-slate-800" title="Vergleicher ==">CMP ==</button>
           <span class="text-slate-300">|</span>
+          <button onclick="spawnBlockInActiveNet('CALL_FB')" class="bg-teal-700 hover:bg-teal-800 text-white px-2 py-0.5 rounded-sm font-bold" title="Unterbaustein (FB/FC) im Netzwerk aufrufen">📦 FB/FC Aufruf</button>
           <button onclick="addSclNetwork()" class="bg-indigo-700 hover:bg-indigo-800 text-white px-2.5 py-0.5 rounded-sm font-bold flex items-center gap-1 shadow-2xs" title="Neues SCL-Netzwerk mit vorauswählbaren Code-Vorlagen einfügen">💻 + SCL-Netzwerk</button>
         </div>
 
@@ -1148,7 +1251,12 @@
             <button onclick="addHmiScreen()" class="bg-[#009999] hover:bg-[#007777] text-white text-xs font-bold px-1.5 py-1 rounded-sm">+ Bild</button>
           </div>
 
-          <div class="flex items-center gap-2">
+          <div class="flex items-center gap-1.5">
+            <label class="bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-800 font-bold text-xs px-2 py-1 rounded-sm cursor-pointer" title="Eigenes Foto / Anlagenschema als Hintergrundbild in dieses Panel-Bild laden">
+              🖼️ Hintergrundbild
+              <input type="file" accept="image/*" class="hidden" onchange="uploadHmiScreenBg(event)">
+            </label>
+            <button type="button" onclick="clearHmiScreenBg()" class="bg-slate-100 hover:bg-rose-100 border border-slate-300 text-slate-700 font-bold text-xs px-1.5 py-1 rounded-sm" title="Hintergrundbild entfernen">✕</button>
             <button id="btn-hmi-runtime" onclick="toggleHmiRuntime()" class="bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold text-xs px-3 py-1.5 rounded-sm shadow flex items-center gap-1.5">
               ▶️ HMI Runtime Starten (Panel Bedienen)
             </button>
@@ -1243,6 +1351,9 @@
               </button>
               <button id="dtool-SPACE" onclick="setDocTool('SPACE')" class="px-2 py-1 rounded-sm text-xs font-bold border bg-slate-100 text-slate-800 border-slate-300 flex items-center gap-1" title="Mitten auf dem Arbeitsblatt nach unten ziehen, um mehr Platz für eigene Rechnungen/Skizzen einzufügen!">
                 ↕️ Platz schaffen
+              </button>
+              <button type="button" onclick="openETechCalcModal()" class="px-2 py-1 rounded-sm text-xs font-bold border bg-amber-100 hover:bg-amber-200 text-amber-950 border-amber-400 flex items-center gap-1" title="Elektrotechnik Formel-Rechner (U=R·I, Drehstrom, Stern/Dreieck)">
+                🧮 E-Technik Rechner
               </button>
 
               <span class="text-slate-300 mx-0.5">|</span>
@@ -1752,6 +1863,21 @@
               <span class="font-bold">⚠️ Störungs- / Meldebanner</span>
               <span class="text-[10px] text-rose-700 font-semibold">Alarm</span>
             </div>
+            <div draggable="true" ondragstart="onHmiToolDragStart(event, 'TREND')" onclick="spawnHmiWidget('TREND')"
+              class="bg-white hover:bg-teal-50 border border-slate-300 px-2 py-1.5 rounded-sm cursor-grab flex items-center justify-between shadow-sm">
+              <span class="font-bold">📈 Kurvenanzeige (Trend)</span>
+              <span class="text-[10px] text-sky-700 font-semibold">Verlauf</span>
+            </div>
+            <div draggable="true" ondragstart="onHmiToolDragStart(event, 'ALARM_VIEW')" onclick="spawnHmiWidget('ALARM_VIEW')"
+              class="bg-white hover:bg-teal-50 border border-slate-300 px-2 py-1.5 rounded-sm cursor-grab flex items-center justify-between shadow-sm">
+              <span class="font-bold">📜 Meldefenster (Historie)</span>
+              <span class="text-[10px] text-rose-700 font-semibold">Logbuch</span>
+            </div>
+            <div draggable="true" ondragstart="onHmiToolDragStart(event, 'RECIPE')" onclick="spawnHmiWidget('RECIPE')"
+              class="bg-white hover:bg-teal-50 border border-slate-300 px-2 py-1.5 rounded-sm cursor-grab flex items-center justify-between shadow-sm">
+              <span class="font-bold">📋 Rezeptur / Stoffliste</span>
+              <span class="text-[10px] text-teal-700 font-semibold">Sollwerte</span>
+            </div>
           </div>
         </div>
 
@@ -2145,7 +2271,8 @@
       FLOOR: { title: 'FLOOR', subtitle: 'Abrunden', inputs: ['EN', 'IN'], outputs: ['OUT', 'ENO'] },
       MOVE: { title: 'MOVE', subtitle: 'Wert kopieren', inputs: ['EN', 'IN'], outputs: ['OUT1', 'ENO'] },
       SEL: { title: 'SEL', subtitle: 'Binärauswahl', inputs: ['EN', 'G', 'IN0', 'IN1'], outputs: ['OUT', 'ENO'] },
-      MUX: { title: 'MUX', subtitle: 'Multiplexer', canGrow: true, inputs: ['EN', 'K', 'IN1', 'IN2'], outputs: ['OUT', 'ENO'] }
+      MUX: { title: 'MUX', subtitle: 'Multiplexer', canGrow: true, inputs: ['EN', 'K', 'IN1', 'IN2'], outputs: ['OUT', 'ENO'] },
+      CALL_FB: { title: 'CALL FB', subtitle: 'Unterbaustein', hasInstance: true, defaultInstance: 'FB1', inputs: ['EN', 'IN'], outputs: ['OUT', 'ENO'] }
     };
 
     let uidCounter = 500;
@@ -2922,6 +3049,86 @@ END_FOR;`
       }
     };
 
+    function highlightSclHtml(code) {
+      let esc = String(code || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+      return esc.split('\n').map(line => {
+        const cmtIdx = line.indexOf('//');
+        let codePart = cmtIdx >= 0 ? line.slice(0, cmtIdx) : line;
+        const cmtPart = cmtIdx >= 0 ? `<span class="scl-cmt">${line.slice(cmtIdx)}</span>` : '';
+        codePart = codePart
+          .replace(/("[^"]*")/g, '<span class="scl-tag">$1</span>')
+          .replace(/(#[A-Za-z0-9_äöüÄÖÜß]+)/g, '<span class="scl-loc">$1</span>')
+          .replace(/\b(IF|THEN|ELSIF|ELSE|END_IF|CASE|OF|END_CASE|FOR|TO|BY|DO|END_FOR|WHILE|END_WHILE|AND|OR|XOR|NOT|TRUE|FALSE|NORM_X|SCALE_X|MOD)\b/gi, '<span class="scl-kw">$1</span>')
+          .replace(/\b(\d+(?:\.\d+)?)\b/g, '<span class="scl-num">$1</span>');
+        return codePart + cmtPart;
+      }).join('\n');
+    }
+
+    function addPlcSubBlock() {
+      const folder = project.plcPrograms?.find(p => p.id === activePlcProgramId)?.folder || activeDocFolder || 'SPS / Automatisierung';
+      const n = (project.plcPrograms || []).length + 1;
+      const bName = prompt('Name des neuen Unterbausteins (z.B. FB1 [Mischer] oder FC1 [Analog]):', `FB${n} [Baustein_${n}]`);
+      if (!bName || !bName.trim()) return;
+      const newProg = {
+        id: uid('prog'),
+        folder: folder,
+        meta: { project: bName.trim(), block: bName.trim(), author: project.meta?.author || '', className: project.meta?.className || '' },
+        tags: project.tags || [],
+        networks: [makeBlankNetwork(1)]
+      };
+      project.plcPrograms.push(newProg);
+      activePlcProgramId = newProg.id;
+      renderAll();
+    }
+
+    function exportPlcTagsCSV() {
+      const lines = ['Symbol;Adresse;Datentyp;Wert;Kommentar'];
+      (project.tags || []).forEach(t => {
+        const cl = v => String(v ?? '').replace(/;/g, ',');
+        lines.push(`${cl(t.name)};${cl(t.addr)};${cl(t.type)};${cl(t.val)};${cl(t.comment)}`);
+      });
+      const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${(project.meta?.block || 'PLC_Variablen').replace(/[^a-zA-Z0-9_-]/g, '_')}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function importPlcTagsCSV(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const lines = String(reader.result || '').split(/\r?\n/).filter(Boolean);
+        let imported = 0;
+        lines.forEach((ln, idx) => {
+          const cols = ln.split(';');
+          if (idx === 0 && (cols[0] || '').toLowerCase().includes('symbol')) return;
+          if (!cols[0] || !cols[0].trim()) return;
+          const name = cols[0].trim();
+          const addr = (cols[1] || '%M0.0').trim();
+          const type = ['Bool', 'Int', 'Real', 'Time'].includes((cols[2] || '').trim()) ? cols[2].trim() : 'Bool';
+          const rawVal = (cols[3] || '').trim();
+          const val = type === 'Bool' ? (rawVal.toLowerCase() === 'true' || rawVal === '1') : (parseFloat(rawVal) || 0);
+          const comment = (cols[4] || '').trim();
+          if (!project.tags.some(t => t.name.toLowerCase() === name.toLowerCase())) {
+            project.tags.push({ id: uid('tag'), name, addr, type, val, comment });
+            imported++;
+          }
+        });
+        if (imported > 0) renderAll();
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    }
+
     function evaluateSclNetwork(net) {
       if (!net._sclLocals) net._sclLocals = {};
       const locals = net._sclLocals;
@@ -3120,6 +3327,7 @@ END_FOR;`
                 idx++;
                 if (lblNum === caseVal && !matched) {
                   matched = true;
+                  net._activeSclStep = lblNum;
                   if (inlineRest) {
                     const assignM = inlineRest.match(/^(.+?):=(.+)$/);
                     if (assignM) setVar(assignM[1], evalExpr(assignM[2]));
@@ -3606,6 +3814,20 @@ END_FOR;`
             const vl = Number(getIn('VAL')) || 0;
             const mx = Number(getIn('MAX')) || 100;
             outValues[`${b.id}:Q`] = vl < mn || vl > mx;
+          } else if (b.type === 'CALL_FB') {
+            const en = checkEn();
+            const targetName = String(b.instance || '').trim().toLowerCase();
+            const targetProg = (project.plcPrograms || []).find(p =>
+              p.id !== activePlcProgramId &&
+              ((p.meta?.block || '').toLowerCase().includes(targetName) || (p.meta?.project || '').toLowerCase() === targetName)
+            );
+            if (en && targetProg && !net._callingSub) {
+              net._callingSub = true;
+              (targetProg.networks || []).forEach(subNet => evaluateNetwork(subNet));
+              net._callingSub = false;
+            }
+            outValues[`${b.id}:OUT`] = en ? getIn('IN') : 0;
+            outValues[`${b.id}:ENO`] = en;
           } else if (b.type === 'ASSIGN' || b.type === 'SET' || b.type === 'RESET') {
             const rawIn = getIn('IN');
             let targetTag = findTag(b.instance);
@@ -3988,14 +4210,26 @@ END_FOR;`
           gutter.className = 'scl-gutter';
           gutter.innerHTML = gutterNums;
 
+          const codeStack = document.createElement('div');
+          codeStack.className = 'scl-code-stack';
+
+          const preEl = document.createElement('pre');
+          preEl.className = 'scl-highlight-pre';
+          preEl.innerHTML = highlightSclHtml(codeStr) + '\n';
+
           const ta = document.createElement('textarea');
           ta.id = `scl-ta-${net.id}`;
           ta.className = 'scl-textarea';
           ta.spellcheck = false;
           ta.value = codeStr;
           ta.placeholder = '// SCL Code eingeben oder oben eine Standard-Vorlage auswählen...';
+          ta.onscroll = () => {
+            preEl.scrollTop = ta.scrollTop;
+            preEl.scrollLeft = ta.scrollLeft;
+          };
           ta.oninput = () => {
             net.sclCode = ta.value;
+            preEl.innerHTML = highlightSclHtml(ta.value) + '\n';
             const lc = Math.max(8, ta.value.split('\n').length);
             gutter.innerHTML = Array.from({ length: lc }, (_, i) => i + 1).join('<br>');
           };
@@ -4007,11 +4241,14 @@ END_FOR;`
               ta.value = ta.value.substring(0, s) + '    ' + ta.value.substring(end);
               ta.selectionStart = ta.selectionEnd = s + 4;
               net.sclCode = ta.value;
+              preEl.innerHTML = highlightSclHtml(ta.value) + '\n';
             }
           };
 
+          codeStack.appendChild(preEl);
+          codeStack.appendChild(ta);
           editorWrap.appendChild(gutter);
-          editorWrap.appendChild(ta);
+          editorWrap.appendChild(codeStack);
           sclContainer.appendChild(editorWrap);
 
           if (onlineMode) {
@@ -4027,6 +4264,7 @@ END_FOR;`
             ).join('');
             watchPane.innerHTML = `
               <div class="font-sans font-bold text-[10px] uppercase text-emerald-800 bg-emerald-100 border border-emerald-300 px-1.5 py-0.5 rounded-sm">👓 SCL Beobachten (Live)</div>
+              ${net._activeSclStep !== undefined ? `<div class="bg-emerald-600 text-white font-bold px-1.5 py-0.5 rounded-sm text-[10px] mt-1">▶ Aktiver Schritt: ${net._activeSclStep}</div>` : ''}
               ${localRows ? `<div class="text-[10px] font-sans font-bold text-slate-500 mt-1">Lokal (#Temp):</div>${localRows}` : ''}
               <div class="text-[10px] font-sans font-bold text-slate-500 mt-1">PLC-Variablen:</div>
               ${tagRows}
@@ -5150,6 +5388,27 @@ END_FOR;`
       renderAll();
     }
 
+    function uploadHmiScreenBg(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const scr = project.hmiScreens.find(s => s.id === activeHmiScreenId);
+      if (!scr) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        scr.bgImage = reader.result;
+        renderHmiView();
+      };
+      reader.readAsDataURL(file);
+      e.target.value = '';
+    }
+    function clearHmiScreenBg() {
+      const scr = project.hmiScreens.find(s => s.id === activeHmiScreenId);
+      if (scr) {
+        delete scr.bgImage;
+        renderHmiView();
+      }
+    }
+
     function renameActiveHmiScreen(newName) {
       const scr = project.hmiScreens.find(s => s.id === activeHmiScreenId);
       if (scr) {
@@ -5317,6 +5576,27 @@ END_FOR;`
         wObj.w = 160; wObj.h = 44;
         wObj.targetScreenId = project.hmiScreens[0].id;
         wObj.color = '#009999';
+      } else if (widgetType === 'TREND') {
+        wObj.text = 'Verlaufskurve (Trend)';
+        wObj.tag = defaultNumTag;
+        wObj.w = 256; wObj.h = 144;
+        wObj.min = 0; wObj.max = 100;
+        wObj.unit = '°C';
+        wObj.color = '#0ea5e9';
+      } else if (widgetType === 'ALARM_VIEW') {
+        wObj.text = 'Störungsmeldungen';
+        wObj.w = 288; wObj.h = 128;
+        wObj.color = '#dc2626';
+      } else if (widgetType === 'RECIPE') {
+        wObj.text = 'Rezeptur / Stoffliste';
+        wObj.tag = defaultNumTag;
+        wObj.w = 240; wObj.h = 128;
+        wObj.recipes = [
+          { name: 'Rezept 1 (Standard)', val: 10000 },
+          { name: 'Rezept 2 (Schnell)', val: 20000 },
+          { name: 'Rezept 3 (Fein)', val: 5000 }
+        ];
+        wObj.color = '#009999';
       } else if (widgetType === 'LABEL') {
         wObj.text = 'Überschrift / Text';
         wObj.w = 280; wObj.h = 32;
@@ -5366,13 +5646,19 @@ END_FOR;`
         btnRt.innerHTML = '⏹️ HMI Runtime Stoppen (Zurück zum Entwurf)';
         badgeRt.className = 'bg-emerald-600 text-white px-2.5 py-0.5 rounded text-[10px] font-bold tracking-wider';
         badgeRt.textContent = '🟢 ONLINE RUNTIME AKTIV – PANEL BEDIENBAR';
-        canvas.style.backgroundImage = 'none';
+        canvas.style.backgroundImage = scr.bgImage ? `url(${scr.bgImage})` : 'none';
       } else {
         btnRt.className = 'bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold text-xs px-3 py-1.5 rounded-sm shadow flex items-center gap-1.5';
         btnRt.innerHTML = '▶️ HMI Runtime Starten (Panel Bedienen)';
         badgeRt.className = 'bg-slate-800 text-slate-300 px-2 py-0.5 rounded text-[10px] font-mono';
         badgeRt.textContent = 'ENTWURFSMODUS (Elemente frei ziehen & Variablen zuweisen)';
-        canvas.style.backgroundImage = 'radial-gradient(#94a3b8 1px, transparent 1px)';
+        canvas.style.backgroundImage = scr.bgImage ? `url(${scr.bgImage})` : 'radial-gradient(#94a3b8 1px, transparent 1px)';
+      }
+      if (scr.bgImage) {
+        canvas.style.backgroundSize = 'cover';
+        canvas.style.backgroundPosition = 'center';
+      } else {
+        canvas.style.backgroundSize = '16px 16px';
       }
 
       // Setup Canvas Drop for HMI Toolbox items
@@ -5933,6 +6219,94 @@ END_FOR;`
               <div class="text-[11px] font-mono font-bold text-teal-300">${sc.disp} ${unitStr}</div>
             </div>
           `;
+        } else if (w.type === 'TREND') {
+          const sc = getScaledHmiDisplayValue(w, tagVal);
+          if (!Array.isArray(w._history)) w._history = [sc.pct];
+          if (hmiRuntimeMode || onlineMode) {
+            w._history.push(sc.pct);
+            if (w._history.length > 36) w._history.shift();
+          }
+          const pts = w._history.map((p, idx) => {
+            const px = Math.round((idx / Math.max(1, w._history.length - 1)) * 200);
+            const py = Math.round(70 - (p / 100) * 62);
+            return `${px},${py}`;
+          }).join(' ');
+          el.innerHTML = `
+            ${tagBadgeHtml}
+            <div class="w-full h-full bg-slate-900 border-2 border-slate-600 rounded p-2 flex flex-col justify-between text-white shadow">
+              <div class="flex justify-between text-[10px] font-bold">
+                <span class="truncate">${w.text}</span>
+                <span class="font-mono text-sky-300">${sc.disp} ${w.unit || ''}</span>
+              </div>
+              <svg viewBox="0 0 200 76" class="w-full flex-1 bg-slate-950 rounded border border-slate-800 my-1">
+                <line x1="0" y1="19" x2="200" y2="19" stroke="#1e293b" stroke-dasharray="3,3" />
+                <line x1="0" y1="38" x2="200" y2="38" stroke="#1e293b" stroke-dasharray="3,3" />
+                <line x1="0" y1="57" x2="200" y2="57" stroke="#1e293b" stroke-dasharray="3,3" />
+                <polyline fill="none" stroke="${w.color || '#38bdf8'}" stroke-width="2" points="${pts}" />
+              </svg>
+              <div class="flex justify-between text-[8px] font-mono text-slate-400">
+                <span>Min: ${sc.min}</span><span>Live Trend</span><span>Max: ${sc.max}</span>
+              </div>
+            </div>
+          `;
+        } else if (w.type === 'ALARM_VIEW') {
+          if (!Array.isArray(project._hmiAlarmLog)) project._hmiAlarmLog = [];
+          if (!project._lastAlarmStates) project._lastAlarmStates = {};
+          (project.tags || []).forEach(t => {
+            const ln = (t.name || '').toLowerCase();
+            if (ln.includes('alarm') || ln.includes('stoer') || ln.includes('notaus') || ln.includes('motorschutz')) {
+              const cur = Boolean(t.val);
+              const prev = project._lastAlarmStates[t.name];
+              if (prev !== undefined && prev !== cur) {
+                const ts = new Date().toLocaleTimeString('de-DE');
+                project._hmiAlarmLog.unshift(`${ts} | ${t.name}: ${cur ? '🔴 KOMMT' : '🟢 GEHT'}`);
+                if (project._hmiAlarmLog.length > 20) project._hmiAlarmLog.pop();
+              }
+              project._lastAlarmStates[t.name] = cur;
+            }
+          });
+          const logHtml = project._hmiAlarmLog.length
+            ? project._hmiAlarmLog.slice(0, 5).map(l => `<div class="border-b border-slate-700/60 py-0.5 truncate">${l}</div>`).join('')
+            : '<div class="text-slate-400 italic">Keine Störungen protokolliert.</div>';
+          el.innerHTML = `
+            ${tagBadgeHtml}
+            <div class="w-full h-full bg-slate-900 border-2 border-slate-600 rounded p-2 flex flex-col text-white shadow">
+              <div class="text-[10px] font-extrabold text-amber-300 border-b border-slate-700 pb-0.5 mb-1 flex justify-between">
+                <span>📜 ${w.text}</span>
+                <span class="font-mono text-[9px]">${project._hmiAlarmLog.length} Meldungen</span>
+              </div>
+              <div class="flex-1 overflow-y-auto font-mono text-[9.5px] space-y-0.5">${logHtml}</div>
+            </div>
+          `;
+        } else if (w.type === 'RECIPE') {
+          const recs = Array.isArray(w.recipes) ? w.recipes : [
+            { name: 'Rezept 1 (Standard)', val: 10000 },
+            { name: 'Rezept 2 (Schnell)', val: 20000 },
+            { name: 'Rezept 3 (Fein)', val: 5000 }
+          ];
+          el.innerHTML = `
+            ${tagBadgeHtml}
+            <div class="w-full h-full bg-slate-800 border-2 border-slate-600 rounded p-2 flex flex-col justify-between text-white shadow">
+              <div class="text-[10px] font-extrabold text-teal-300 truncate">📋 ${w.text}</div>
+              <div class="space-y-1 my-1 flex-1 overflow-y-auto">
+                ${recs.map((r, ri) => `
+                  <button type="button" data-rec-idx="${ri}" class="w-full text-left px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-700 hover:bg-teal-700 border border-slate-600 flex justify-between">
+                    <span class="truncate">${r.name}</span>
+                    <span class="font-mono text-teal-300">${r.val}</span>
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+          `;
+          el.querySelectorAll('button[data-rec-idx]').forEach(rb => {
+            rb.onclick = (e) => {
+              if (!hmiRuntimeMode) return;
+              e.stopPropagation();
+              const ri = parseInt(rb.dataset.recIdx, 10);
+              const rec = recs[ri];
+              if (rec && w.tag) updateHmiTagValue(w.tag, rec.val);
+            };
+          });
         } else if (w.type === 'NAV_BTN') {
           el.innerHTML = `
             <button type="button" class="w-full h-full rounded border-2 border-slate-900 font-bold text-xs text-white shadow flex items-center justify-center px-2"
@@ -9608,9 +9982,13 @@ END_FOR;`
           cleanDocs.map(d => `${d.id}:${d.name}:${d.folder}:${(d.strokes || []).length}:${(d.texts || []).length}:${(d.images || []).length}`).join(',')
         }|${cleanSplans.map(s => `${s.id}:${s.activePageIdx}:${(s.pages || []).map(p => `${p.title}:${(p.pathLabels || []).join('^')}:${(p.comps || []).length}:${JSON.stringify(p.wires || [])}`).join(';')}`).join(',')}|${(project.networks || []).length}`;
 
+        const serializedPayload = JSON.stringify(payload);
+        if (digest !== lastSavedDigest) {
+          saveRollingBackupSnapshot(serializedPayload);
+        }
         if (window.elektroStudioDesktop && typeof window.elektroStudioDesktop.saveWorkspace === 'function') {
           try {
-            await window.elektroStudioDesktop.saveWorkspace(JSON.stringify(payload));
+            await window.elektroStudioDesktop.saveWorkspace(serializedPayload);
           } catch (deskErr) {}
         }
         const db = await openAutoSaveDB();
@@ -15068,6 +15446,17 @@ END_FOR;`
       return `${comp.bmk || comp.name || cid} · Klemme ${pid}`;
     }
 
+    function updateSelectedSplanWireCrossSection(val) {
+      if (!selectedSplanWireId) return;
+      const spl = getActiveSplanSheet();
+      const pg = spl.pages[spl.activePageIdx || 0];
+      const wire = (pg?.wires || []).find(w => w.id === selectedSplanWireId);
+      if (!wire) return;
+      saveSplanHistory();
+      wire.crossSection = val || '';
+      renderSplanWires();
+    }
+
     function updateSelectedSplanWireType(val) {
       if (!selectedSplanWireId) return;
       const spl = getActiveSplanSheet();
@@ -15290,6 +15679,14 @@ END_FOR;`
                 <option value="N_LIGHT" ${wire.type === 'N_LIGHT' ? 'selected' : ''}>🩵 Neutralleiter N / 0 (Hellblau)</option>
                 <option value="CTRL_AC" ${wire.type === 'CTRL_AC' ? 'selected' : ''}>🔴 230V Steuerspannung (Rot)</option>
                 <option value="PE" ${wire.type === 'PE' ? 'selected' : ''}>🟢 Schutzleiter PE</option>
+              </select>
+            </div>
+            <div>
+              <label class="text-[10px] font-bold text-slate-500 block">Ader-Querschnitt (mm²)</label>
+              <select onchange="updateSelectedSplanWireCrossSection(this.value)" class="w-full border border-slate-300 rounded px-1.5 py-0.5 text-slate-900 bg-white font-mono text-[11px]">
+                ${['', '0,5 mm²', '0,75 mm²', '1,0 mm²', '1,5 mm²', '2,5 mm²', '4,0 mm²', '6,0 mm²', '10 mm²'].map(cs =>
+                  `<option value="${cs}" ${(wire.crossSection || '') === cs ? 'selected' : ''}>${cs || '-- nicht angegeben --'}</option>`
+                ).join('')}
               </select>
             </div>
             ${renderEndSection('from', '▶ Anfang / Herkunft')}
@@ -15636,6 +16033,7 @@ END_FOR;`
     }
 
     function openAppUpdatesModal() {
+      renderBackupHistoryModalList();
       document.getElementById('elektro-update-modal')?.classList.remove('hidden');
     }
     function closeAppUpdatesModal() {
@@ -15667,6 +16065,130 @@ END_FOR;`
     }
     function triggerManualExeInstall() {
       if (window.elektroStudioDesktop) window.elektroStudioDesktop.installManualUpdateFile();
+    }
+
+    // =========================================================================
+    // DARK MODE, FULLSCREEN, E-TECH RECHNER & 5-BACKUP-HISTORIE
+    // =========================================================================
+    function toggleAppDarkMode() {
+      const isDark = document.body.classList.toggle('dark-theme');
+      const btn = document.getElementById('btn-theme-toggle');
+      if (btn) btn.textContent = isDark ? '☀️' : '🌙';
+      try { localStorage.setItem('elektro_dark_mode', isDark ? '1' : '0'); } catch (e) {}
+    }
+    try {
+      if (localStorage.getItem('elektro_dark_mode') === '1') {
+        document.body.classList.add('dark-theme');
+        const btn = document.getElementById('btn-theme-toggle');
+        if (btn) btn.textContent = '☀️';
+      }
+    } catch (e) {}
+
+    function toggleAppFullscreen() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen?.().catch(() => {});
+      } else {
+        document.exitFullscreen?.().catch(() => {});
+      }
+    }
+
+    function saveRollingBackupSnapshot(payloadStr) {
+      try {
+        const key = 'elektro_studio_backup_history';
+        const list = JSON.parse(localStorage.getItem(key) || '[]');
+        const nowLabel = new Date().toLocaleString('de-DE', { hour: '2-digit', minute: '2-digit', second: '2-digit', day: '2-digit', month: '2-digit' });
+        if (list.length > 0 && list[0].data === payloadStr) return;
+        list.unshift({ ts: Date.now(), label: nowLabel, data: payloadStr });
+        while (list.length > 5) list.pop();
+        localStorage.setItem(key, JSON.stringify(list));
+      } catch (e) {}
+    }
+
+    function renderBackupHistoryModalList() {
+      const box = document.getElementById('modal-backup-history-list');
+      if (!box) return;
+      try {
+        const list = JSON.parse(localStorage.getItem('elektro_studio_backup_history') || '[]');
+        if (!list.length) {
+          box.innerHTML = '<div class="text-slate-500 italic">Noch keine Zwischenstände gespeichert.</div>';
+          return;
+        }
+        box.innerHTML = list.map((item, idx) => `
+          <div class="flex items-center justify-between bg-white border border-amber-200 rounded px-2 py-1">
+            <span class="font-mono text-slate-800">Backup #${idx + 1} (${item.label})</span>
+            <button type="button" onclick="restoreBackupSnapshot(${idx})" class="bg-amber-600 hover:bg-amber-700 text-white font-bold px-2 py-0.5 rounded text-[10px]">↩ Laden</button>
+          </div>
+        `).join('');
+      } catch (e) {}
+    }
+
+    function restoreBackupSnapshot(idx) {
+      try {
+        const list = JSON.parse(localStorage.getItem('elektro_studio_backup_history') || '[]');
+        const item = list[idx];
+        if (!item || !item.data) return;
+        const parsed = JSON.parse(item.data);
+        if (parsed && parsed.project) {
+          project = parsed.project;
+          ensureSchoolStructure();
+          renderAll();
+          closeAppUpdatesModal();
+        }
+      } catch (e) {}
+    }
+
+    function openETechCalcModal() {
+      document.getElementById('etech-calc-modal')?.classList.remove('hidden');
+      calcETechFormula();
+    }
+    function closeETechCalcModal() {
+      document.getElementById('etech-calc-modal')?.classList.add('hidden');
+    }
+    function calcETechFormula() {
+      const f = document.getElementById('etech-formula-sel')?.value || 'OHM';
+      const lblA = document.getElementById('etech-lbl-a');
+      const lblB = document.getElementById('etech-lbl-b');
+      const wrapC = document.getElementById('etech-wrap-c');
+      const lblC = document.getElementById('etech-lbl-c');
+      const a = parseFloat(document.getElementById('etech-inp-a')?.value) || 0;
+      const b = parseFloat(document.getElementById('etech-inp-b')?.value) || 0;
+      const c = parseFloat(document.getElementById('etech-inp-c')?.value) || 0.85;
+      const out = document.getElementById('etech-result-box');
+      if (!out) return;
+      if (f === 'OHM') {
+        lblA.textContent = 'Widerstand R (Ω)'; lblB.textContent = 'Strom I (A)';
+        wrapC.classList.add('hidden');
+        out.textContent = `U = R · I = ${a} Ω · ${b} A = ${(a * b).toFixed(2)} V`;
+      } else if (f === 'POWER_3P') {
+        lblA.textContent = 'Spannung U (V)'; lblB.textContent = 'Strom I (A)';
+        wrapC.classList.remove('hidden'); lblC.textContent = 'cos(φ)';
+        const p = Math.sqrt(3) * a * b * c;
+        out.textContent = `P = √3 · ${a}V · ${b}A · ${c} = ${(p / 1000).toFixed(2)} kW (${Math.round(p)} W)`;
+      } else if (f === 'STAR_DELTA') {
+        lblA.textContent = 'Strangspannung U_Str (V)'; lblB.textContent = 'Strangstrom I_Str (A)';
+        wrapC.classList.add('hidden');
+        out.textContent = `U_L = √3 · ${a}V = ${(Math.sqrt(3) * a).toFixed(1)} V | I_L (Δ) = ${(Math.sqrt(3) * b).toFixed(2)} A`;
+      } else if (f === 'MOTOR_I') {
+        lblA.textContent = 'Leistung P (W)'; lblB.textContent = 'Spannung U (V)';
+        wrapC.classList.remove('hidden'); lblC.textContent = 'cos(φ)';
+        const denom = Math.sqrt(3) * b * c * 0.88;
+        out.textContent = denom > 0 ? `I = ${a}W / (√3·${b}V·${c}·0,88) = ${(a / denom).toFixed(2)} A` : 'I = 0 A';
+      }
+    }
+    function insertETechResultIntoDoc() {
+      const txt = document.getElementById('etech-result-box')?.textContent || '';
+      const doc = project.docs?.find(d => d.id === activeDocId);
+      if (doc && txt) {
+        saveDocHistorySnapshot(doc);
+        doc.texts.push({
+          id: uid('dtxt'),
+          x: 60, y: 120 + (doc.texts.length % 8) * 32,
+          text: txt, color: '#0f172a', size: 4, fontSizePx: 14,
+          fontFamily: '"Segoe UI", sans-serif', bold: true, italic: false, underline: false
+        });
+        renderDocView();
+      }
+      closeETechCalcModal();
     }
 
     initElektroStudioDesktopUI();
