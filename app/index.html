@@ -778,7 +778,7 @@
     <div class="bg-[#1a202c] px-3 py-1 flex items-center justify-between text-xs border-b border-slate-700">
       <div class="flex items-center gap-2">
         <span class="bg-[#009999] text-white font-black px-2 py-0.5 rounded-sm tracking-wider text-xs flex items-center gap-1">⚡ ELEKTRO STUDIO</span>
-        <span id="app-version-badge" class="bg-slate-700 text-teal-300 font-mono font-bold px-1.5 py-0.5 rounded-sm text-[10px]">v1.1.1</span>
+        <span id="app-version-badge" class="bg-slate-700 text-teal-300 font-mono font-bold px-1.5 py-0.5 rounded-sm text-[10px]">v1.1.2</span>
         <span class="font-semibold text-slate-200 hidden sm:inline">SPS (FUP/SCL), HMI, Elektro-CAD &amp; Mitschrift</span>
         <span class="text-slate-400 hidden lg:inline">| Geöffnet: <strong id="top-proj-label" class="text-teal-300">Elektro Studio</strong></span>
       </div>
@@ -854,6 +854,44 @@
       </div>
     </div>
   </header>
+
+  <!-- TIA BAUSTEIN / DATENBAUSTEIN [DB] ANLEGEN MODAL (Electron-kompatibel statt prompt) -->
+  <div id="tia-create-block-modal" class="hidden no-print fixed inset-0 z-[520] bg-slate-950/60 flex items-center justify-center p-4" onclick="if(event.target===this) closeTiaCreateBlockModal()">
+    <div class="bg-white border-2 border-slate-700 rounded shadow-2xl max-w-md w-full overflow-hidden text-xs">
+      <div class="bg-[#1a202c] text-white px-4 py-2.5 flex items-center justify-between border-b border-slate-700">
+        <div class="flex items-center gap-2 font-bold text-sm">
+          <span id="tia-create-modal-title">🗄️ Neuen Datenbaustein [DB] anlegen</span>
+        </div>
+        <button type="button" onclick="closeTiaCreateBlockModal()" class="text-slate-300 hover:text-white font-bold text-sm px-1">✕</button>
+      </div>
+      <div class="p-4 space-y-3 text-slate-800">
+        <div id="tia-create-modal-desc" class="text-[11px] text-slate-600">
+          Gib den gewünschten Namen für deinen Global-Datenbaustein ein (z. B. <strong>HMI</strong>, <strong>Stoffliste</strong>, <strong>Parameter</strong>).
+        </div>
+        <div class="flex gap-2 items-end">
+          <div class="flex-1">
+            <label for="tia-create-name-inp" class="block font-bold text-[11px] text-slate-700 mb-1">Baustein-Name</label>
+            <input id="tia-create-name-inp" type="text" onkeydown="if(event.key==='Enter'){event.preventDefault();confirmTiaCreateBlockModal();}else if(event.key==='Escape'){closeTiaCreateBlockModal();}" class="w-full border border-slate-400 focus:border-[#009999] focus:outline-none rounded-sm px-2.5 py-1.5 text-xs font-bold text-slate-900" placeholder="z.B. HMI">
+          </div>
+          <div id="tia-create-dbnum-wrap" class="w-24">
+            <label for="tia-create-dbnum-inp" class="block font-bold text-[11px] text-slate-700 mb-1">DB-Nr.</label>
+            <input id="tia-create-dbnum-inp" type="number" min="1" max="9999" onkeydown="if(event.key==='Enter'){event.preventDefault();confirmTiaCreateBlockModal();}else if(event.key==='Escape'){closeTiaCreateBlockModal();}" class="w-full border border-slate-400 focus:border-[#009999] focus:outline-none rounded-sm px-2 py-1.5 text-xs font-mono font-bold text-slate-900">
+          </div>
+        </div>
+        <div id="tia-create-presets" class="flex flex-wrap gap-1.5 pt-0.5">
+          <span class="text-[10px] text-slate-500 self-center mr-1">Vorschläge:</span>
+          <button type="button" onclick="document.getElementById('tia-create-name-inp').value='HMI';document.getElementById('tia-create-name-inp').focus();" class="bg-sky-50 hover:bg-sky-100 border border-sky-300 text-sky-900 px-2 py-0.5 rounded-sm text-[11px] font-semibold">HMI</button>
+          <button type="button" onclick="document.getElementById('tia-create-name-inp').value='Stoffliste';document.getElementById('tia-create-name-inp').focus();" class="bg-sky-50 hover:bg-sky-100 border border-sky-300 text-sky-900 px-2 py-0.5 rounded-sm text-[11px] font-semibold">Stoffliste</button>
+          <button type="button" onclick="document.getElementById('tia-create-name-inp').value='Parameter';document.getElementById('tia-create-name-inp').focus();" class="bg-sky-50 hover:bg-sky-100 border border-sky-300 text-sky-900 px-2 py-0.5 rounded-sm text-[11px] font-semibold">Parameter</button>
+          <button type="button" onclick="document.getElementById('tia-create-name-inp').value='Motor_Daten';document.getElementById('tia-create-name-inp').focus();" class="bg-sky-50 hover:bg-sky-100 border border-sky-300 text-sky-900 px-2 py-0.5 rounded-sm text-[11px] font-semibold">Motor_Daten</button>
+        </div>
+        <div class="flex justify-end gap-2 pt-2 border-t border-slate-200">
+          <button type="button" onclick="closeTiaCreateBlockModal()" class="bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold px-3 py-1.5 rounded-sm">Abbrechen</button>
+          <button type="button" onclick="confirmTiaCreateBlockModal()" class="bg-[#009999] hover:bg-[#007777] text-white font-bold px-3.5 py-1.5 rounded-sm shadow-2xs">✓ Anlegen</button>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- ELEKTRO STUDIO APP & UPDATES MODAL -->
   <div id="elektro-update-modal" class="hidden no-print fixed inset-0 z-[500] bg-slate-950/60 flex items-center justify-center p-4">
@@ -3157,24 +3195,90 @@ END_FOR;`
       }
     }
 
+    let _tiaCreateModalState = { mode: 'db', folder: 'SPS / Automatisierung', defaultNum: 2 };
+
+    function openTiaCreateBlockModal(mode, defaultName, folder, defaultNum) {
+      _tiaCreateModalState = { mode, folder, defaultNum: defaultNum || 2 };
+      const modal = document.getElementById('tia-create-block-modal');
+      const titleEl = document.getElementById('tia-create-modal-title');
+      const descEl = document.getElementById('tia-create-modal-desc');
+      const nameInp = document.getElementById('tia-create-name-inp');
+      const dbWrap = document.getElementById('tia-create-dbnum-wrap');
+      const dbNumInp = document.getElementById('tia-create-dbnum-inp');
+      const presets = document.getElementById('tia-create-presets');
+      if (!modal || !nameInp) return;
+
+      if (mode === 'db') {
+        titleEl.textContent = '🗄️ Neuen Datenbaustein [DB] anlegen';
+        descEl.innerHTML = 'Gib den gewünschten Namen für deinen Global-Datenbaustein ein (z. B. <strong>HMI</strong>, <strong>Stoffliste</strong>, <strong>Parameter</strong>).';
+        dbWrap.classList.remove('hidden');
+        presets.classList.remove('hidden');
+        dbNumInp.value = defaultNum || 2;
+      } else {
+        titleEl.textContent = '📦 Neuen FB / FC Baustein anlegen';
+        descEl.innerHTML = 'Gib den Namen des neuen Unterbausteins ein (z. B. <strong>FB1 [Mischer]</strong> oder <strong>FC1 [Analog]</strong>).';
+        dbWrap.classList.add('hidden');
+        presets.classList.add('hidden');
+      }
+
+      nameInp.value = defaultName || '';
+      modal.classList.remove('hidden');
+      setTimeout(() => {
+        nameInp.focus();
+        nameInp.select();
+      }, 20);
+    }
+
+    function closeTiaCreateBlockModal() {
+      const modal = document.getElementById('tia-create-block-modal');
+      if (modal) modal.classList.add('hidden');
+    }
+
+    function confirmTiaCreateBlockModal() {
+      const nameInp = document.getElementById('tia-create-name-inp');
+      const dbNumInp = document.getElementById('tia-create-dbnum-inp');
+      const rawName = (nameInp?.value || '').trim();
+      if (!rawName) {
+        nameInp?.focus();
+        return;
+      }
+      const { mode, folder, defaultNum } = _tiaCreateModalState;
+      closeTiaCreateBlockModal();
+
+      if (mode === 'db') {
+        const parsedNum = parseInt(dbNumInp?.value, 10);
+        const nextNum = Number.isFinite(parsedNum) && parsedNum > 0 ? parsedNum : defaultNum;
+        const newDb = {
+          id: uid('db'),
+          dbNum: nextNum,
+          name: rawName,
+          folder: folder,
+          vars: [
+            { id: uid('dbv'), name: 'Variable_1', type: 'Bool', val: false, comment: 'Erste DB-Variable' }
+          ]
+        };
+        if (!Array.isArray(project.dataBlocks)) project.dataBlocks = [];
+        project.dataBlocks.push(newDb);
+        openPlcDataBlock(newDb.id);
+      } else {
+        const newProg = {
+          id: uid('prog'),
+          folder: folder,
+          meta: { project: rawName, block: rawName, author: project.meta?.author || '', className: project.meta?.className || '' },
+          tags: project.tags || [],
+          networks: [makeBlankNetwork(1)]
+        };
+        project.plcPrograms.push(newProg);
+        activePlcProgramId = newProg.id;
+        renderAll();
+      }
+    }
+
     function addPlcDataBlock() {
       const folder = project.plcPrograms?.find(p => p.id === activePlcProgramId)?.folder || activeDocFolder || 'SPS / Automatisierung';
       const maxNum = (project.dataBlocks || []).reduce((m, d) => Math.max(m, d.dbNum || 1), 1);
       const nextNum = maxNum + 1;
-      const dbName = prompt(`Name des neuen Datenbausteins [DB${nextNum}] (z.B. HMI, Stoffliste, Parameter):`, `Daten_${nextNum}`);
-      if (!dbName || !dbName.trim()) return;
-      const newDb = {
-        id: uid('db'),
-        dbNum: nextNum,
-        name: dbName.trim(),
-        folder: folder,
-        vars: [
-          { id: uid('dbv'), name: 'Variable_1', type: 'Bool', val: false, comment: 'Erste DB-Variable' }
-        ]
-      };
-      if (!Array.isArray(project.dataBlocks)) project.dataBlocks = [];
-      project.dataBlocks.push(newDb);
-      openPlcDataBlock(newDb.id);
+      openTiaCreateBlockModal('db', `Daten_${nextNum}`, folder, nextNum);
     }
 
     function openPlcDataBlock(dbId) {
@@ -3196,8 +3300,7 @@ END_FOR;`
       const db = (project.dataBlocks || []).find(d => d.id === activeDataBlockId);
       if (db && newName.trim()) {
         db.name = newName.trim();
-        const ex = document.getElementById('db-usage-example');
-        if (ex && db.vars?.[0]) ex.textContent = `"${db.name}"."${db.vars[0].name}"`;
+        renderDataBlockView();
         renderDocsProjectTree();
       }
     }
@@ -3266,18 +3369,7 @@ END_FOR;`
     function addPlcSubBlock() {
       const folder = project.plcPrograms?.find(p => p.id === activePlcProgramId)?.folder || activeDocFolder || 'SPS / Automatisierung';
       const n = (project.plcPrograms || []).length + 1;
-      const bName = prompt('Name des neuen Unterbausteins (z.B. FB1 [Mischer] oder FC1 [Analog]):', `FB${n} [Baustein_${n}]`);
-      if (!bName || !bName.trim()) return;
-      const newProg = {
-        id: uid('prog'),
-        folder: folder,
-        meta: { project: bName.trim(), block: bName.trim(), author: project.meta?.author || '', className: project.meta?.className || '' },
-        tags: project.tags || [],
-        networks: [makeBlankNetwork(1)]
-      };
-      project.plcPrograms.push(newProg);
-      activePlcProgramId = newProg.id;
-      renderAll();
+      openTiaCreateBlockModal('subblock', `FB${n} [Baustein_${n}]`, folder, n);
     }
 
     function exportPlcTagsCSV() {
