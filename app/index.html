@@ -778,7 +778,7 @@
     <div class="bg-[#1a202c] px-3 py-1 flex items-center justify-between text-xs border-b border-slate-700">
       <div class="flex items-center gap-2">
         <span class="bg-[#009999] text-white font-black px-2 py-0.5 rounded-sm tracking-wider text-xs flex items-center gap-1">⚡ ELEKTRO STUDIO</span>
-        <span id="app-version-badge" class="bg-slate-700 text-teal-300 font-mono font-bold px-1.5 py-0.5 rounded-sm text-[10px]">v1.1.5</span>
+        <span id="app-version-badge" class="bg-slate-700 text-teal-300 font-mono font-bold px-1.5 py-0.5 rounded-sm text-[10px]">v1.1.6</span>
         <span class="font-semibold text-slate-200 hidden sm:inline">SPS (FUP/SCL), HMI, Elektro-CAD &amp; Mitschrift</span>
         <span class="text-slate-400 hidden lg:inline">| Geöffnet: <strong id="top-proj-label" class="text-teal-300">Elektro Studio</strong></span>
       </div>
@@ -1500,8 +1500,7 @@
       <div id="doc-editor-view" class="hidden space-y-3">
         <!-- Top Drawing & Annotation Toolbar (High z-index & sticky shield so page texts never overlap tools) -->
         <div class="no-print sticky -top-3 z-[100] pt-3 pb-1 bg-[#cbd5e1] space-y-1">
-          <!-- Row 1: Main Drawing, Text & Element Tools -->
-          <div class="bg-white border border-slate-400 rounded-sm p-2 shadow-md flex flex-wrap items-center justify-between gap-1.5">
+          <div class="bg-white border border-slate-400 rounded-sm px-2 py-1 shadow-sm flex flex-wrap items-center justify-between gap-1.5">
             <div class="flex flex-wrap items-center gap-1.5">
               <span class="bg-slate-800 text-teal-300 font-mono text-xs font-bold px-2 py-1 rounded-sm">📄 Schul-Editor</span>
               <select id="doc-folder-select" onchange="changeActiveDocFolder(this.value)" class="bg-amber-50 border border-amber-300 text-amber-950 rounded-sm px-1.5 py-1 text-xs font-bold focus:outline-none" title="Fach-Ordner für dieses Arbeitsblatt wählen">
@@ -1513,8 +1512,16 @@
               </select>
               <input id="doc-title-inp" type="text" oninput="renameActiveDoc(this.value)"
                 class="border border-slate-300 rounded-sm px-2 py-1 text-xs font-bold text-slate-900 w-40" placeholder="Dokumentname...">
-
-              <span class="text-slate-300 mx-0.5">|</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="openETechCalcModal()" class="px-2 py-1 rounded-sm text-xs font-bold border bg-amber-100 hover:bg-amber-200 text-amber-950 border-amber-400 flex items-center gap-1" title="Elektrotechnik Formel-Rechner">🧮 E-Technik Rechner</button>
+              <button type="button" id="btn-doc-toolbar-collapse" onclick="toggleTopEditorToolbar('doc')" class="bg-slate-200 hover:bg-slate-300 text-slate-800 border border-slate-400 px-2 py-1 rounded-sm text-xs font-bold" title="Werkzeugleiste ein-/ausklappen">▴ Einklappen</button>
+            </div>
+          </div>
+          <div id="doc-toolbar-collapsible" class="space-y-1">
+          <!-- Row 1: Main Drawing, Text & Element Tools -->
+          <div class="bg-white border border-slate-400 rounded-sm p-2 shadow-md flex flex-wrap items-center justify-between gap-1.5">
+            <div class="flex flex-wrap items-center gap-1.5">
 
               <!-- Drawing & Navigation Tools -->
               <button id="dtool-HAND" onclick="setDocTool('HAND')" class="px-2 py-1 rounded-sm text-xs font-bold border bg-slate-100 text-slate-800 border-slate-300 flex items-center gap-1" title="Mit gedrückter Maus oder Finger die PDF wischen/scrollen (ohne etwas zu verschieben)">
@@ -1669,6 +1676,7 @@
               <span id="doc-pen-status" class="text-xs font-mono bg-teal-50 text-teal-800 border border-teal-300 px-2 py-0.5 rounded">Bereit (Stift / Text / Strg+V Bild)</span>
             </div>
           </div>
+          </div>
         </div>
 
         <!-- Document / PDF & Drawing Canvas Container -->
@@ -1698,14 +1706,18 @@
       <!-- =============================================================== -->
       <div id="splan-editor-view" class="hidden space-y-3">
         <!-- Top sPlan CAD Toolbar -->
-        <div class="no-print sticky -top-3 z-[100] pt-3 pb-1 bg-[#cbd5e1]">
-          <div class="bg-white border border-slate-400 rounded-sm p-2 shadow-md flex flex-wrap items-center justify-between gap-1.5">
+        <div class="no-print sticky -top-3 z-[100] pt-3 pb-1 bg-[#cbd5e1] space-y-1">
+          <div class="bg-white border border-slate-400 rounded-sm px-2 py-1 shadow-sm flex flex-wrap items-center justify-between gap-1.5">
             <div class="flex flex-wrap items-center gap-1.5">
               <span class="bg-emerald-800 text-white font-mono text-xs font-bold px-2 py-1 rounded-sm">🔌 sPlan CAD</span>
               <input id="splan-title-inp" type="text" oninput="renameActiveSplan(this.value)"
                 class="border border-slate-300 rounded-sm px-2 py-1 text-xs font-bold text-slate-900 w-44" placeholder="Schaltplan-Name...">
-
-              <span class="text-slate-300 mx-0.5">|</span>
+            </div>
+            <button type="button" id="btn-splan-toolbar-collapse" onclick="toggleTopEditorToolbar('splan')" class="bg-slate-200 hover:bg-slate-300 text-slate-800 border border-slate-400 px-2 py-1 rounded-sm text-xs font-bold" title="sPlan Werkzeugleiste ein-/ausklappen">▴ Einklappen</button>
+          </div>
+          <div id="splan-toolbar-collapsible">
+          <div class="bg-white border border-slate-400 rounded-sm p-2 shadow-md flex flex-wrap items-center justify-between gap-1.5">
+            <div class="flex flex-wrap items-center gap-1.5">
 
               <button id="stool-SELECT" onclick="setSplanTool('SELECT')" class="px-2 py-1 rounded-sm text-xs font-bold border bg-[#009999] text-white border-teal-700 flex items-center gap-1" title="Bauteile auswählen, verschieben &amp; bearbeiten (Esc)">
                 🖱️ Auswahl
@@ -1777,6 +1789,7 @@
             <div class="flex items-center gap-2 font-mono text-[11px] text-emerald-900">
               <span id="splan-status-text">Bereit: Auswahlrahmen ziehen oder Shift/Strg+Klick für Mehrfachauswahl | Auto-BMK aktiv</span>
             </div>
+          </div>
           </div>
         </div>
 
@@ -7156,6 +7169,9 @@ END_FOR;`
       if (!pane || !content || !bar) return;
       pane.classList.toggle('w-80', !leftSidebarCollapsed);
       pane.classList.toggle('w-8', leftSidebarCollapsed);
+      pane.style.width = leftSidebarCollapsed ? '32px' : '';
+      pane.style.minWidth = leftSidebarCollapsed ? '32px' : '';
+      pane.style.maxWidth = leftSidebarCollapsed ? '32px' : '';
       content.classList.toggle('hidden', leftSidebarCollapsed);
       bar.classList.toggle('hidden', !leftSidebarCollapsed);
       bar.classList.toggle('flex', leftSidebarCollapsed);
@@ -7169,9 +7185,21 @@ END_FOR;`
       if (!pane || !content || !bar) return;
       pane.classList.toggle('w-64', !rightSidebarCollapsed);
       pane.classList.toggle('w-8', rightSidebarCollapsed);
+      pane.style.width = rightSidebarCollapsed ? '32px' : '';
+      pane.style.minWidth = rightSidebarCollapsed ? '32px' : '';
+      pane.style.maxWidth = rightSidebarCollapsed ? '32px' : '';
       content.classList.toggle('hidden', rightSidebarCollapsed);
       bar.classList.toggle('hidden', !rightSidebarCollapsed);
       bar.classList.toggle('flex', rightSidebarCollapsed);
+    }
+
+    function toggleTopEditorToolbar(kind) {
+      const body = document.getElementById(kind === 'doc' ? 'doc-toolbar-collapsible' : 'splan-toolbar-collapsible');
+      const btn = document.getElementById(kind === 'doc' ? 'btn-doc-toolbar-collapse' : 'btn-splan-toolbar-collapse');
+      if (!body || !btn) return;
+      const willCollapse = !body.classList.contains('hidden');
+      body.classList.toggle('hidden', willCollapse);
+      btn.textContent = willCollapse ? '▾ Werkzeuge' : '▴ Einklappen';
     }
 
     function toggleLeftSection(secKey) {
