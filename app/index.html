@@ -778,7 +778,7 @@
     <div class="bg-[#1a202c] px-3 py-1 flex items-center justify-between text-xs border-b border-slate-700">
       <div class="flex items-center gap-2">
         <span class="bg-[#009999] text-white font-black px-2 py-0.5 rounded-sm tracking-wider text-xs flex items-center gap-1">⚡ ELEKTRO STUDIO</span>
-        <span id="app-version-badge" class="bg-slate-700 text-teal-300 font-mono font-bold px-1.5 py-0.5 rounded-sm text-[10px]">v1.1.6</span>
+        <span id="app-version-badge" class="bg-slate-700 text-teal-300 font-mono font-bold px-1.5 py-0.5 rounded-sm text-[10px]">v1.1.7</span>
         <span class="font-semibold text-slate-200 hidden sm:inline">SPS (FUP/SCL), HMI, Elektro-CAD &amp; Mitschrift</span>
         <span class="text-slate-400 hidden lg:inline">| Geöffnet: <strong id="top-proj-label" class="text-teal-300">Elektro Studio</strong></span>
       </div>
@@ -7661,16 +7661,25 @@ END_FOR;`
       }
     }
 
+    let workspaceDirtyTick = 0;
+    let lastUserTypingAt = 0;
+
+    function markWorkspaceDirty(isTyping = false) {
+      workspaceDirtyTick++;
+      if (isTyping) lastUserTypingAt = Date.now();
+    }
+
     function saveDocHistorySnapshot(doc) {
       if (!doc) return;
       ensureDocTextsMigrated(doc);
+      markWorkspaceDirty(false);
       doc.history.push({
-        strokes: JSON.parse(JSON.stringify(doc.strokes || [])),
-        texts: JSON.parse(JSON.stringify(doc.texts || [])),
-        images: JSON.parse(JSON.stringify(doc.images || [])),
+        strokes: (doc.strokes || []).map(s => Object.assign({}, s, { points: Array.isArray(s.points) ? s.points.map(p => ({ x: p.x, y: p.y })) : [] })),
+        texts: (doc.texts || []).map(t => Object.assign({}, t)),
+        images: (doc.images || []).map(img => Object.assign({}, img)),
         pageHeights: Array.isArray(doc.pages) ? doc.pages.map(p => p.height || 1123) : []
       });
-      if (doc.history.length > 25) {
+      if (doc.history.length > 20) {
         doc.history.shift();
       }
       if (typeof scheduleAutoSave === 'function') scheduleAutoSave();
@@ -9462,9 +9471,13 @@ END_FOR;`
       // Never cap width below maxLinePx + padPx so single lines never soft-wrap onto the next line!
       ta.style.width = Math.max(minW, Math.ceil(maxLinePx + padPx)) + 'px';
 
-      ta.style.height = 'auto';
       const minH = Math.max(15, Math.round(fontSizePx * 1.22));
-      ta.style.height = Math.max(minH, ta.scrollHeight) + 'px';
+      if (!rawText.includes('\n')) {
+        ta.style.height = minH + 'px';
+      } else {
+        ta.style.height = 'auto';
+        ta.style.height = Math.max(minH, ta.scrollHeight) + 'px';
+      }
     }
 
     function renderDocTexts(focusTextId = null) {
@@ -9626,6 +9639,7 @@ END_FOR;`
             savedUndoForThisFocus = true;
           }
           t.text = ta.value;
+          markWorkspaceDirty(true);
           autoResizeDocTextarea(ta, t);
         });
 
@@ -9653,7 +9667,7 @@ END_FOR;`
           e.stopPropagation();
         });
 
-        box.appendChild(handleBar);
+        if (canInteract) box.appendChild(handleBar);
         box.appendChild(ta);
         layer.appendChild(box);
         autoResizeDocTextarea(ta, t);
@@ -10568,17 +10582,31 @@ END_FOR;`
       });
     }
 
+    let isWorkspaceSaving = false;
+
     async function saveWorkspaceToIndexedDB() {
-      if (!autoSaveReady || !project) return;
+      if (!autoSaveReady || !project || isWorkspaceSaving) return;
+      // Never freeze the UI thread while the user is actively typing
+      if (Date.now() - lastUserTypingAt < 1500) return;
+
       try {
         syncMeta();
-        // Create clean clone without heavy undo history stacks
-        const cleanDocs = (project.docs || []).map(d => {
+        const docsRef = project.docs || [];
+        const splansRef = project.splanSheets || [];
+        const digest = `${workspaceDirtyTick}|${workspaceMode}|${activeDocId}|${activeSplanId}|${docsRef.length}|${
+          docsRef.map(d => `${d.id}:${d.name}:${d.folder}:${(d.strokes || []).length}:${(d.texts || []).length}:${(d.images || []).length}:${(d.calcWidgets || []).length}`).join(',')
+        }|${splansRef.map(s => `${s.id}:${s.activePageIdx}:${(s.pages || []).map(p => `${p.title}:${(p.comps || []).length}:${(p.wires || []).length}`).join(';')}`).join(',')}|${(project.networks || []).length}|${(project.dataBlocks || []).length}`;
+
+        // CRITICAL PERF FIX: Do NOT serialize MBs of PDFs/images every 3.5s if nothing changed!
+        if (digest === lastSavedDigest) return;
+
+        isWorkspaceSaving = true;
+        const cleanDocs = docsRef.map(d => {
           const copy = Object.assign({}, d);
           delete copy.history;
           return copy;
         });
-        const cleanSplans = (project.splanSheets || []).map(s => {
+        const cleanSplans = splansRef.map(s => {
           const copy = Object.assign({}, s);
           delete copy.history;
           return copy;
@@ -10594,14 +10622,9 @@ END_FOR;`
           activeSplanId,
           project: Object.assign({}, project, { docs: cleanDocs, splanSheets: cleanSplans })
         };
-        const digest = `${payload.workspaceMode}|${payload.activeDocId}|${payload.activeSplanId}|${cleanDocs.length}|${
-          cleanDocs.map(d => `${d.id}:${d.name}:${d.folder}:${(d.strokes || []).length}:${(d.texts || []).length}:${(d.images || []).length}`).join(',')
-        }|${cleanSplans.map(s => `${s.id}:${s.activePageIdx}:${(s.pages || []).map(p => `${p.title}:${(p.pathLabels || []).join('^')}:${(p.comps || []).length}:${JSON.stringify(p.wires || [])}`).join(';')}`).join(',')}|${(project.networks || []).length}`;
 
         const serializedPayload = JSON.stringify(payload);
-        if (digest !== lastSavedDigest) {
-          saveRollingBackupSnapshot(serializedPayload);
-        }
+        saveRollingBackupSnapshot(serializedPayload);
         if (window.elektroStudioDesktop && typeof window.elektroStudioDesktop.saveWorkspace === 'function') {
           try {
             await window.elektroStudioDesktop.saveWorkspace(serializedPayload);
@@ -10623,6 +10646,8 @@ END_FOR;`
         }
       } catch (err) {
         // Ignore quota or private browsing restrictions silently
+      } finally {
+        isWorkspaceSaving = false;
       }
     }
 
