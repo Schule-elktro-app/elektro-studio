@@ -778,7 +778,7 @@
     <div class="bg-[#1a202c] px-3 py-1 flex items-center justify-between text-xs border-b border-slate-700">
       <div class="flex items-center gap-2">
         <span class="bg-[#009999] text-white font-black px-2 py-0.5 rounded-sm tracking-wider text-xs flex items-center gap-1">⚡ ELEKTRO STUDIO</span>
-        <span id="app-version-badge" class="bg-slate-700 text-teal-300 font-mono font-bold px-1.5 py-0.5 rounded-sm text-[10px]">v1.1.4</span>
+        <span id="app-version-badge" class="bg-slate-700 text-teal-300 font-mono font-bold px-1.5 py-0.5 rounded-sm text-[10px]">v1.1.5</span>
         <span class="font-semibold text-slate-200 hidden sm:inline">SPS (FUP/SCL), HMI, Elektro-CAD &amp; Mitschrift</span>
         <span class="text-slate-400 hidden lg:inline">| Geöffnet: <strong id="top-proj-label" class="text-teal-300">Elektro Studio</strong></span>
       </div>
@@ -953,42 +953,157 @@
   </div>
 
   <!-- ELEKTROTECHNIK FORMEL-RECHNER MODAL -->
-  <div id="etech-calc-modal" class="hidden no-print fixed inset-0 z-[500] bg-slate-950/60 flex items-center justify-center p-4">
-    <div class="bg-white border-2 border-slate-700 rounded shadow-2xl max-w-md w-full overflow-hidden text-xs">
-      <div class="bg-[#1a202c] text-white px-4 py-2 flex items-center justify-between border-b border-slate-700">
-        <span class="font-bold text-sm">🧮 Elektrotechnik Formel-Rechner</span>
+  <div id="etech-calc-modal" class="hidden no-print fixed inset-0 z-[500] bg-slate-950/60 flex items-center justify-center p-3" onclick="if(event.target===this) closeETechCalcModal()">
+    <div class="bg-white border-2 border-slate-700 rounded shadow-2xl max-w-4xl w-full max-h-[92vh] flex flex-col overflow-hidden text-xs">
+      <div class="bg-[#1a202c] text-white px-4 py-2 flex items-center justify-between border-b border-slate-700 shrink-0">
+        <div class="flex items-center gap-2">
+          <span class="font-bold text-sm">🧮 Elektrotechnik Formel- &amp; Schaltungs-Rechner</span>
+          <span id="etech-edit-badge" class="hidden bg-amber-500 text-slate-950 font-bold px-2 py-0.5 rounded-sm text-[11px]">✏️ Blatt-Objekt bearbeiten</span>
+        </div>
         <button type="button" onclick="closeETechCalcModal()" class="text-slate-300 hover:text-white font-bold text-sm px-1">✕</button>
       </div>
-      <div class="p-4 space-y-3 text-slate-800">
-        <div>
-          <label class="font-bold text-slate-600 block mb-1">Formel auswählen:</label>
-          <select id="etech-formula-sel" onchange="calcETechFormula()" class="w-full border border-slate-300 rounded px-2 py-1 font-bold">
-            <option value="OHM">Ohmsches Gesetz: U = R · I</option>
-            <option value="POWER_3P">Drehstrom-Wirkleistung: P = √3 · U · I · cos(φ)</option>
-            <option value="STAR_DELTA">Stern / Dreieck: U_L = √3 · U_Str</option>
-            <option value="MOTOR_I">Motorstrom aus Leistung: I = P / (√3 · U · cos(φ) · η)</option>
-          </select>
-        </div>
-        <div class="grid grid-cols-2 gap-2">
-          <div>
-            <label id="etech-lbl-a" class="font-bold text-slate-600 block mb-0.5">Widerstand R (Ω)</label>
-            <input id="etech-inp-a" type="number" step="any" value="100" oninput="calcETechFormula()" class="w-full border border-slate-300 rounded px-2 py-1 font-mono font-bold">
+
+      <!-- 3 Mode Tabs -->
+      <div class="bg-slate-100 border-b border-slate-300 px-3 py-1.5 flex flex-wrap gap-1.5 shrink-0">
+        <button type="button" id="etech-tab-btn-circuit" onclick="switchETechTab('circuit')" class="px-3 py-1 rounded-sm font-bold text-xs border border-slate-300">🧮 Schaltungen &amp; Formeln</button>
+        <button type="button" id="etech-tab-btn-mixed" onclick="switchETechTab('mixed')" class="px-3 py-1 rounded-sm font-bold text-xs border border-slate-300">🧩 Gemischte Schaltung (Baukasten)</button>
+        <button type="button" id="etech-tab-btn-neutral" onclick="switchETechTab('neutral')" class="px-3 py-1 rounded-sm font-bold text-xs border border-slate-300">📐 Neutralleiterstrom I_N (Zeiger)</button>
+      </div>
+
+      <div class="p-3.5 overflow-y-auto flex-1 space-y-3 text-slate-800">
+        <!-- TAB 1: CIRCUITS & AUTO-REARRANGING FORMULAS -->
+        <div id="etech-pane-circuit" class="space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2 flex-1 min-w-[240px]">
+              <label class="font-bold text-slate-700 shrink-0">Formel / Schaltung:</label>
+              <select id="etech-formula-sel" onchange="onSelectETechCircuit(this.value)" class="flex-1 border border-slate-400 rounded px-2 py-1 font-bold bg-white text-slate-900">
+                <option value="ohm">Ohmsches Gesetz (U / R / I)</option>
+                <option value="power1">Leistung 1~ / DC (P / U / I / cos φ)</option>
+                <option value="vdrop">Leitung &amp; Spannungsfall ΔU (Cu/Alu, 1~/3~)</option>
+                <option value="motor3">Drehstrom &amp; Motor (P / U / I / cos φ / η)</option>
+                <option value="stardelta">Stern / Dreieck (U_L / U_Str / I_L / I_Str)</option>
+                <option value="rl">Wechselstrom R + Spule L (mit Netzfrequenz f)</option>
+                <option value="rc">Wechselstrom R + Kondensator C (mit Netzfrequenz f)</option>
+                <option value="comp">Blindleistungskompensation (P / cos φ_ist → C)</option>
+                <option value="sps_analog">SPS-Analogwert (Rohwert 0..27648 ↔ 0–10V / 4–20mA)</option>
+              </select>
+            </div>
+            <div class="text-[11px] font-semibold text-teal-800 bg-teal-50 border border-teal-300 rounded px-2 py-1">
+              💡 1 Feld leer lassen (<code>?</code>) → Formel stellt sich automatisch um!
+            </div>
           </div>
-          <div>
-            <label id="etech-lbl-b" class="font-bold text-slate-600 block mb-0.5">Strom I (A)</label>
-            <input id="etech-inp-b" type="number" step="any" value="2.3" oninput="calcETechFormula()" class="w-full border border-slate-300 rounded px-2 py-1 font-mono font-bold">
-          </div>
-          <div id="etech-wrap-c" class="hidden">
-            <label id="etech-lbl-c" class="font-bold text-slate-600 block mb-0.5">cos(φ)</label>
-            <input id="etech-inp-c" type="number" step="any" value="0.85" oninput="calcETechFormula()" class="w-full border border-slate-300 rounded px-2 py-1 font-mono font-bold">
+
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
+            <!-- Left: Interactive Schematic + Extra Boxes -->
+            <div class="md:col-span-6 space-y-2">
+              <div class="border border-slate-300 rounded bg-white p-2">
+                <div class="text-[11px] font-bold text-slate-500 mb-1">✏️ Zahlen direkt in der Schaltung eingeben:</div>
+                <div id="etech-circuit-stage" class="relative w-full h-[215px] mx-auto max-w-[360px] select-none"></div>
+              </div>
+              <div class="border border-slate-300 rounded bg-slate-50 p-2">
+                <div class="text-[11px] font-bold text-slate-600 mb-1.5">🔢 Extra-Eingabefelder (synchron mit Schaltbild):</div>
+                <div id="etech-extra-inputs" class="grid grid-cols-2 sm:grid-cols-3 gap-1.5"></div>
+              </div>
+            </div>
+
+            <!-- Right: Complete Formula Rearrangement Steps -->
+            <div class="md:col-span-6 border border-teal-300 rounded bg-teal-50/70 p-3 flex flex-col justify-between space-y-2">
+              <div class="space-y-2">
+                <div class="text-[11px] font-bold text-teal-900 uppercase">📝 Kompletter Rechen- &amp; Umstellweg:</div>
+                <div id="etech-result-box" class="bg-white border border-teal-200 rounded p-2.5 font-mono text-xs text-slate-900 space-y-1.5"></div>
+              </div>
+              <div class="text-[11px] text-slate-600 bg-white/80 border border-slate-200 rounded p-2">
+                💡 Beim Klick auf <strong>„Auf Arbeitsblatt platzieren“</strong> wird die Schaltung zusammen mit dem kompletten Rechenweg als bearbeitbare Karte auf dein Blatt gelegt.
+              </div>
+            </div>
           </div>
         </div>
-        <div class="bg-teal-50 border border-teal-300 rounded p-2.5">
-          <div class="text-[10px] font-bold text-teal-800 uppercase">Ergebnis &amp; Rechenweg:</div>
-          <div id="etech-result-box" class="font-mono font-bold text-sm text-teal-950 mt-1">U = 230.00 V</div>
+
+        <!-- TAB 2: MIXED CIRCUIT BUILDER -->
+        <div id="etech-pane-mixed" class="hidden space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-100 border border-slate-300 rounded px-3 py-2">
+            <div class="flex items-center gap-2">
+              <span class="font-bold">Gesamtspannung U =</span>
+              <input id="etech-mix-u" type="number" step="any" value="24" oninput="renderETechMixed()" class="w-16 bg-white border border-slate-400 rounded px-2 py-0.5 font-mono font-bold text-center">
+              <span class="font-bold">V</span>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" onclick="loadETechMixedPreset('classic')" class="px-2 py-0.5 bg-white hover:bg-slate-200 border border-slate-300 rounded text-[11px] font-semibold">R1 + (R2||R3)</button>
+              <button type="button" onclick="loadETechMixedPreset('double')" class="px-2 py-0.5 bg-white hover:bg-slate-200 border border-slate-300 rounded text-[11px] font-semibold">(R1||R2) + (R3||R4)</button>
+              <button type="button" onclick="addETechMixedStage()" class="px-2.5 py-0.5 bg-[#009999] hover:bg-[#007777] text-white rounded font-bold text-[11px]">+ Stufe in Reihe</button>
+              <button type="button" onclick="removeETechMixedStage()" class="px-2 py-0.5 bg-white hover:bg-slate-200 border border-slate-300 rounded font-bold text-[11px]">− Stufe</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
+            <div class="md:col-span-7 space-y-2">
+              <div class="border border-slate-300 rounded bg-white p-2 overflow-x-auto">
+                <div id="etech-mixed-svg-wrap" class="min-w-[380px]"></div>
+              </div>
+              <div id="etech-mixed-stage-cards" class="flex flex-wrap gap-1.5"></div>
+            </div>
+            <div class="md:col-span-5 border border-teal-300 rounded bg-teal-50/70 p-2.5 space-y-2">
+              <div class="text-[11px] font-bold text-teal-900 uppercase">📝 Automatischer Rechenweg:</div>
+              <div id="etech-mixed-steps" class="bg-white border border-teal-200 rounded p-2.5 font-mono text-xs space-y-1"></div>
+            </div>
+          </div>
         </div>
-        <div class="flex justify-end gap-2">
-          <button type="button" onclick="insertETechResultIntoDoc()" class="bg-[#009999] hover:bg-[#007777] text-white font-bold px-3 py-1.5 rounded-sm">📝 Ergebnis ins Arbeitsblatt einfügen</button>
+
+        <!-- TAB 3: NEUTRAL CONDUCTOR CURRENT I_N PHASOR DIAGRAM -->
+        <div id="etech-pane-neutral" class="hidden space-y-3">
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" onclick="applyETechNeutralPreset('sym')" class="px-2 py-1 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded text-[11px] font-semibold">⚖️ Symmetrisch</button>
+            <button type="button" onclick="applyETechNeutralPreset('unsym')" class="px-2 py-1 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded text-[11px] font-semibold">⚡ Unsymmetrisch R</button>
+            <button type="button" onclick="applyETechNeutralPreset('rlc')" class="px-2 py-1 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded text-[11px] font-semibold">🧲 R + Spule + Kondensator</button>
+            <button type="button" onclick="applyETechNeutralPreset('out1')" class="px-2 py-1 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded text-[11px] font-semibold">🚫 Ausfall L3</button>
+            <button type="button" onclick="applyETechNeutralPreset('out2')" class="px-2 py-1 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded text-[11px] font-semibold">🚫 Nur L1</button>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
+            <div class="md:col-span-5 space-y-2">
+              <div id="etech-neutral-phases" class="space-y-1.5"></div>
+              <div class="border border-slate-300 rounded p-2 bg-slate-50 grid grid-cols-2 gap-1.5">
+                <div>
+                  <label class="block text-[10px] font-bold text-slate-600">Ansicht</label>
+                  <select id="etech-n-view" onchange="renderETechNeutral()" class="w-full border border-slate-300 rounded px-1.5 py-0.5 font-semibold bg-white">
+                    <option value="chain">📐 Zeigerkette (Spitze-an-Schaft)</option>
+                    <option value="star">✳️ Stern-Diagramm</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-[10px] font-bold text-slate-600">Bezug U_L1</label>
+                  <select id="etech-n-ref" onchange="renderETechNeutral()" class="w-full border border-slate-300 rounded px-1.5 py-0.5 font-semibold bg-white">
+                    <option value="90">⬆️ L1 oben (90°)</option>
+                    <option value="0">➡️ L1 rechts (0°)</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-[10px] font-bold text-slate-600">Papier-Maßstab</label>
+                  <select id="etech-n-scale" onchange="renderETechNeutral()" class="w-full border border-slate-300 rounded px-1.5 py-0.5 font-semibold bg-white">
+                    <option value="1">1 A = 1,0 cm</option>
+                    <option value="0.5">2 A = 1,0 cm</option>
+                    <option value="2">0,5 A = 1,0 cm</option>
+                  </select>
+                </div>
+                <label class="flex items-center gap-1.5 text-[11px] font-semibold pt-3 cursor-pointer">
+                  <input id="etech-n-showu" type="checkbox" checked onchange="renderETechNeutral()">
+                  <span>U-Stern zeigen</span>
+                </label>
+              </div>
+              <div id="etech-n-result" class="border border-teal-300 bg-teal-50 rounded p-2 font-mono text-[11px] space-y-0.5"></div>
+            </div>
+            <div class="md:col-span-7 border border-slate-300 rounded bg-white p-2 flex flex-col items-center justify-center">
+              <svg id="etech-n-svg" viewBox="-210 -210 420 420" class="w-full max-w-[360px] aspect-square select-none"></svg>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Modal Footer -->
+      <div class="bg-slate-100 border-t border-slate-300 px-4 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <span class="text-[11px] text-slate-600">Tipp: Auf dem Arbeitsblatt per Doppelklick jederzeit weiterbearbeitbar!</span>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="closeETechCalcModal()" class="bg-slate-300 hover:bg-slate-400 text-slate-800 font-bold px-3 py-1.5 rounded-sm">Schließen</button>
+          <button type="button" id="etech-insert-btn" onclick="insertETechResultIntoDoc()" class="bg-[#009999] hover:bg-[#007777] text-white font-bold px-3.5 py-1.5 rounded-sm shadow-2xs">📝 Auf Arbeitsblatt platzieren</button>
         </div>
       </div>
     </div>
@@ -1564,6 +1679,7 @@
 
             <!-- Decomposed Movable, Resizable & Deletable Images / Diagrams Layer -->
             <div id="doc-image-layer" class="absolute inset-0 z-10 pointer-events-none"></div>
+              <div id="doc-calc-widget-layer" class="absolute inset-0 z-[25] pointer-events-none"></div>
 
             <!-- Transparent High-Res Ink & Marker Canvas on top -->
             <canvas id="doc-ink-canvas" width="794" height="1123" class="absolute inset-0 z-20 cursor-crosshair" style="touch-action: none;"></canvas>
@@ -9011,6 +9127,7 @@ END_FOR;`
       renderDocImages();
       redrawDocCanvas();
       renderDocTexts();
+      renderDocCalcWidgets();
     }
 
     function toggleDocImageMoveWithText(imgId) {
@@ -15510,6 +15627,39 @@ END_FOR;`
 
         svg.appendChild(wg);
 
+        // Render wire cross-section label ONLY when filled in inspector (close above horizontal, 90deg sideways on vertical)
+        const wireCsText = (w.crossSection || '').trim();
+        if (wireCsText && pts.length >= 2) {
+          let bestSeg = { a: pts[0], b: pts[1], len: 0 };
+          for (let si = 0; si < pts.length - 1; si++) {
+            const pa = pts[si], pb = pts[si + 1];
+            const segLen = Math.hypot(pb.x - pa.x, pb.y - pa.y);
+            if (segLen > bestSeg.len) bestSeg = { a: pa, b: pb, len: segLen };
+          }
+          if (bestSeg.len >= 16) {
+            const mx = (bestSeg.a.x + bestSeg.b.x) / 2;
+            const my = (bestSeg.a.y + bestSeg.b.y) / 2;
+            const isHoriz = Math.abs(bestSeg.a.y - bestSeg.b.y) <= Math.abs(bestSeg.a.x - bestSeg.b.x);
+            const csTxt = document.createElementNS(svgNs, 'text');
+            csTxt.setAttribute('font-size', '9.5');
+            csTxt.setAttribute('font-weight', '700');
+            csTxt.setAttribute('font-family', 'monospace');
+            csTxt.setAttribute('text-anchor', 'middle');
+            csTxt.setAttribute('fill', isSel ? '#009999' : st.stroke);
+            csTxt.setAttribute('pointer-events', 'none');
+            if (isHoriz) {
+              csTxt.setAttribute('x', String(mx));
+              csTxt.setAttribute('y', String(my - 3.5));
+            } else {
+              csTxt.setAttribute('x', String(mx - 5.5));
+              csTxt.setAttribute('y', String(my));
+              csTxt.setAttribute('transform', `rotate(-90 ${mx - 5.5} ${my})`);
+            }
+            csTxt.textContent = wireCsText;
+            svg.appendChild(csTxt);
+          }
+        }
+
         // Open-end arrows & potential/reference badges when starting or ending in empty space
         const defSig = getDefaultWireSignalName(w);
         const k1 = `${p1.x},${p1.y}`;
@@ -16608,58 +16758,670 @@ END_FOR;`
       } catch (e) {}
     }
 
-    function openETechCalcModal() {
+    // =========================================================================
+    // v1.1.5: ADVANCED E-TECH CALCULATOR (AUTO-REARRANGE + MIXED + NEUTRAL I_N)
+    // =========================================================================
+    let etechActiveTab = 'circuit';
+    let etechEditingWidgetId = null;
+
+    const etechCircuitState = {
+      type: 'ohm',
+      ohm: { U: '230', R: '100', I: '' },
+      power1: { P: '', U: '230', I: '10', cosphi: '0.9' },
+      vdrop: { U: '400', l: '45', I: '16', A: '2.5', dU: '', phases: '3', mat: '56' },
+      motor3: { P: '4000', U: '400', I: '', cosphi: '0.85', eta: '0.88' },
+      stardelta: { U_L: '400', U_Str: '', I_L: '', I_Str: '10' },
+      rl: { U: '230', f: '50', R: '30', L_mH: '120' },
+      rc: { U: '230', f: '50', R: '100', C_uF: '22' },
+      comp: { P: '5000', U: '400', f: '50', cosphi1: '0.72', cosphi2: '0.95' },
+      sps_analog: { mode: 'raw_to_phys', raw: '13824', physMin: '0', physMax: '100', unit: '°C', sigType: '0..10V' }
+    };
+
+    let etechMixedState = {
+      U: 24,
+      stages: [[100], [200, 200]]
+    };
+
+    let etechNeutralState = {
+      view: 'chain',
+      ref: 90,
+      scale: 1,
+      showU: true,
+      phases: [
+        { id: 'L1', label: 'L1 (Braun)', color: '#b45309', baseOffset: 0, type: 'R', amps: 10, phi: 0 },
+        { id: 'L2', label: 'L2 (Schwarz)', color: '#475569', baseOffset: -120, type: 'L', amps: 10, phi: 60 },
+        { id: 'L3', label: 'L3 (Grau/Teal)', color: '#0f766e', baseOffset: 120, type: 'C', amps: 8, phi: 60 }
+      ]
+    };
+
+    function openETechCalcModal(editWidgetId = null) {
+      etechEditingWidgetId = editWidgetId;
+      const badge = document.getElementById('etech-edit-badge');
+      const btn = document.getElementById('etech-insert-btn');
+      if (editWidgetId) {
+        const doc = project.docs?.find(d => d.id === activeDocId);
+        const w = doc?.calcWidgets?.find(item => item.id === editWidgetId);
+        if (w && w.payload) {
+          if (w.kind === 'circuit') {
+            etechCircuitState.type = w.payload.type;
+            etechCircuitState[w.payload.type] = JSON.parse(JSON.stringify(w.payload.data));
+            document.getElementById('etech-formula-sel').value = w.payload.type;
+            switchETechTab('circuit');
+          } else if (w.kind === 'mixed') {
+            etechMixedState = JSON.parse(JSON.stringify(w.payload));
+            document.getElementById('etech-mix-u').value = etechMixedState.U;
+            switchETechTab('mixed');
+          } else if (w.kind === 'neutral') {
+            etechNeutralState = JSON.parse(JSON.stringify(w.payload));
+            document.getElementById('etech-n-view').value = etechNeutralState.view;
+            document.getElementById('etech-n-ref').value = String(etechNeutralState.ref);
+            document.getElementById('etech-n-scale').value = String(etechNeutralState.scale);
+            document.getElementById('etech-n-showu').checked = Boolean(etechNeutralState.showU);
+            switchETechTab('neutral');
+          }
+        }
+        if (badge) badge.classList.remove('hidden');
+        if (btn) btn.textContent = '💾 Änderungen auf Blatt speichern';
+      } else {
+        if (badge) badge.classList.add('hidden');
+        if (btn) btn.textContent = '📝 Auf Arbeitsblatt platzieren';
+        switchETechTab(etechActiveTab);
+      }
       document.getElementById('etech-calc-modal')?.classList.remove('hidden');
-      calcETechFormula();
     }
+
     function closeETechCalcModal() {
+      etechEditingWidgetId = null;
       document.getElementById('etech-calc-modal')?.classList.add('hidden');
     }
-    function calcETechFormula() {
-      const f = document.getElementById('etech-formula-sel')?.value || 'OHM';
-      const lblA = document.getElementById('etech-lbl-a');
-      const lblB = document.getElementById('etech-lbl-b');
-      const wrapC = document.getElementById('etech-wrap-c');
-      const lblC = document.getElementById('etech-lbl-c');
-      const a = parseFloat(document.getElementById('etech-inp-a')?.value) || 0;
-      const b = parseFloat(document.getElementById('etech-inp-b')?.value) || 0;
-      const c = parseFloat(document.getElementById('etech-inp-c')?.value) || 0.85;
-      const out = document.getElementById('etech-result-box');
-      if (!out) return;
-      if (f === 'OHM') {
-        lblA.textContent = 'Widerstand R (Ω)'; lblB.textContent = 'Strom I (A)';
-        wrapC.classList.add('hidden');
-        out.textContent = `U = R · I = ${a} Ω · ${b} A = ${(a * b).toFixed(2)} V`;
-      } else if (f === 'POWER_3P') {
-        lblA.textContent = 'Spannung U (V)'; lblB.textContent = 'Strom I (A)';
-        wrapC.classList.remove('hidden'); lblC.textContent = 'cos(φ)';
-        const p = Math.sqrt(3) * a * b * c;
-        out.textContent = `P = √3 · ${a}V · ${b}A · ${c} = ${(p / 1000).toFixed(2)} kW (${Math.round(p)} W)`;
-      } else if (f === 'STAR_DELTA') {
-        lblA.textContent = 'Strangspannung U_Str (V)'; lblB.textContent = 'Strangstrom I_Str (A)';
-        wrapC.classList.add('hidden');
-        out.textContent = `U_L = √3 · ${a}V = ${(Math.sqrt(3) * a).toFixed(1)} V | I_L (Δ) = ${(Math.sqrt(3) * b).toFixed(2)} A`;
-      } else if (f === 'MOTOR_I') {
-        lblA.textContent = 'Leistung P (W)'; lblB.textContent = 'Spannung U (V)';
-        wrapC.classList.remove('hidden'); lblC.textContent = 'cos(φ)';
-        const denom = Math.sqrt(3) * b * c * 0.88;
-        out.textContent = denom > 0 ? `I = ${a}W / (√3·${b}V·${c}·0,88) = ${(a / denom).toFixed(2)} A` : 'I = 0 A';
+
+    function switchETechTab(tab) {
+      etechActiveTab = tab;
+      ['circuit', 'mixed', 'neutral'].forEach(t => {
+        document.getElementById('etech-pane-' + t)?.classList.toggle('hidden', t !== tab);
+        const b = document.getElementById('etech-tab-btn-' + t);
+        if (b) {
+          b.classList.toggle('bg-[#009999]', t === tab);
+          b.classList.toggle('text-white', t === tab);
+          b.classList.toggle('bg-white', t !== tab);
+          b.classList.toggle('text-slate-800', t !== tab);
+        }
+      });
+      if (tab === 'circuit') renderETechCircuit();
+      else if (tab === 'mixed') renderETechMixed();
+      else if (tab === 'neutral') { renderETechNeutralControls(); renderETechNeutral(); }
+    }
+
+    function onSelectETechCircuit(type) {
+      etechCircuitState.type = type;
+      renderETechCircuit();
+    }
+
+    function etechFieldChanged(type, key, val) {
+      etechCircuitState[type][key] = val;
+      // Sync schematic input & extra box input
+      document.querySelectorAll(`[data-etech-field="${type}:${key}"]`).forEach(el => {
+        if (el !== document.activeElement) el.value = val;
+        const isEmpty = String(val ?? '').trim() === '';
+        el.classList.toggle('bg-amber-50', isEmpty);
+        el.classList.toggle('bg-teal-50', !isEmpty);
+      });
+      renderETechCircuitSteps();
+    }
+
+    function etechCircuitInp(x, y, label, type, key, unit) {
+      const val = etechCircuitState[type][key] ?? '';
+      const isEmpty = String(val).trim() === '';
+      return `<div style="position:absolute;left:${x}px;top:${y}px;transform:translate(-50%,-50%);" class="bg-white/95 border ${isEmpty ? 'border-amber-500 ring-1 ring-amber-300' : 'border-teal-600'} rounded px-1 py-0.5 shadow-xs flex items-center gap-0.5 text-[11px]">
+        <span class="font-bold text-slate-700">${label}=</span>
+        <input type="number" step="any" value="${val}" placeholder="?" data-etech-field="${type}:${key}" oninput="etechFieldChanged('${type}','${key}',this.value)" class="w-12 ${isEmpty ? 'bg-amber-50' : 'bg-teal-50'} border border-slate-300 rounded px-0.5 font-mono font-bold text-slate-900 text-[11px] text-center">
+        <span class="text-[10px] font-semibold text-slate-600">${unit}</span>
+      </div>`;
+    }
+
+    function getCircuitSvgHtml(type, data) {
+      if (type === 'ohm') {
+        return `<svg viewBox="0 0 340 205" class="w-full h-full"><rect x="60" y="32" width="220" height="140" fill="none" stroke="#0f172a" stroke-width="2.5"/><circle cx="60" cy="102" r="17" fill="#fff" stroke="#0f172a" stroke-width="2"/><text x="60" y="106" text-anchor="middle" font-size="12" font-weight="700">U</text><rect x="262" y="76" width="36" height="52" fill="#fff" stroke="#0f172a" stroke-width="2"/><text x="280" y="106" text-anchor="middle" font-size="12" font-weight="700">R</text><polygon points="175,32 164,26 164,38" fill="#dc2626"/></svg>`;
+      }
+      if (type === 'power1' || type === 'motor3') {
+        return `<svg viewBox="0 0 340 205" class="w-full h-full"><line x1="40" y1="65" x2="215" y2="65" stroke="#92400e" stroke-width="3"/><line x1="40" y1="135" x2="215" y2="135" stroke="#2563eb" stroke-width="2.5"/><circle cx="250" cy="100" r="34" fill="#fff" stroke="#0f172a" stroke-width="2.5"/><text x="250" y="105" text-anchor="middle" font-size="14" font-weight="700">${type === 'motor3' ? 'M 3~' : 'Last'}</text><polygon points="145,65 134,59 134,71" fill="#dc2626"/></svg>`;
+      }
+      if (type === 'vdrop') {
+        return `<svg viewBox="0 0 340 205" class="w-full h-full"><rect x="28" y="68" width="46" height="64" rx="4" fill="#fff" stroke="#0f172a" stroke-width="2"/><text x="51" y="104" text-anchor="middle" font-size="11" font-weight="700">Netz</text><line x1="74" y1="88" x2="266" y2="88" stroke="#92400e" stroke-width="4"/><line x1="74" y1="114" x2="266" y2="114" stroke="#2563eb" stroke-width="3"/><rect x="266" y="68" width="46" height="64" rx="4" fill="#fff" stroke="#0f172a" stroke-width="2"/><text x="289" y="104" text-anchor="middle" font-size="11" font-weight="700">Last</text></svg>`;
+      }
+      if (type === 'stardelta') {
+        return `<svg viewBox="0 0 340 205" class="w-full h-full"><line x1="95" y1="45" x2="95" y2="105" stroke="#0f172a" stroke-width="2.5"/><line x1="95" y1="105" x2="45" y2="155" stroke="#0f172a" stroke-width="2.5"/><line x1="95" y1="105" x2="145" y2="155" stroke="#0f172a" stroke-width="2.5"/><text x="95" y="34" text-anchor="middle" font-size="12" font-weight="700">Stern (Y)</text><polygon points="245,45 195,155 295,155" fill="none" stroke="#0f172a" stroke-width="2.5"/><text x="245" y="34" text-anchor="middle" font-size="12" font-weight="700">Dreieck (Δ)</text></svg>`;
+      }
+      if (type === 'rl' || type === 'rc' || type === 'comp') {
+        const compSym = type === 'rl'
+          ? `<rect x="195" y="20" width="48" height="26" fill="#0f172a" stroke="#0f172a" stroke-width="2"/><text x="219" y="37" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">L</text>`
+          : `<line x1="212" y1="18" x2="212" y2="48" stroke="#0f172a" stroke-width="3"/><line x1="224" y1="18" x2="224" y2="48" stroke="#0f172a" stroke-width="3"/><line x1="190" y1="33" x2="212" y2="33" stroke="#0f172a" stroke-width="2.5"/><line x1="224" y1="33" x2="250" y2="33" stroke="#0f172a" stroke-width="2.5"/>`;
+        return `<svg viewBox="0 0 340 205" class="w-full h-full"><rect x="55" y="33" width="230" height="135" fill="none" stroke="#0f172a" stroke-width="2.5"/><circle cx="55" cy="100" r="17" fill="#fff" stroke="#0f172a" stroke-width="2"/><text x="55" y="104" text-anchor="middle" font-size="11" font-weight="700">~U</text><rect x="110" y="20" width="48" height="26" fill="#fff" stroke="#0f172a" stroke-width="2"/><text x="134" y="37" text-anchor="middle" font-size="11" font-weight="700">${type === 'comp' ? 'P' : 'R'}</text>${compSym}</svg>`;
+      }
+      return `<svg viewBox="0 0 340 205" class="w-full h-full"><rect x="35" y="65" width="90" height="70" rx="6" fill="#f0fdfa" stroke="#0f766e" stroke-width="2"/><text x="80" y="96" text-anchor="middle" font-size="11" font-weight="700">Sensor</text><text x="80" y="114" text-anchor="middle" font-size="10" fill="#0f766e">0..10V / 4..20mA</text><line x1="125" y1="100" x2="205" y2="100" stroke="#0f172a" stroke-width="2.5"/><polygon points="205,100 194,94 194,106" fill="#0f172a"/><rect x="205" y="65" width="100" height="70" rx="6" fill="#eff6ff" stroke="#1d4ed8" stroke-width="2"/><text x="255" y="96" text-anchor="middle" font-size="11" font-weight="700">SPS S7</text><text x="255" y="114" text-anchor="middle" font-size="10" fill="#1d4ed8">0 .. 27648</text></svg>`;
+    }
+
+    function renderETechCircuit() {
+      const type = etechCircuitState.type;
+      const stage = document.getElementById('etech-circuit-stage');
+      const extra = document.getElementById('etech-extra-inputs');
+      if (!stage || !extra) return;
+
+      const svg = getCircuitSvgHtml(type, etechCircuitState[type]);
+      let overlays = '';
+      let fields = [];
+
+      if (type === 'ohm') {
+        overlays = etechCircuitInp(65, 180, 'U', 'ohm', 'U', 'V') + etechCircuitInp(175, 22, 'I', 'ohm', 'I', 'A') + etechCircuitInp(280, 180, 'R', 'ohm', 'R', 'Ω');
+        fields = [['U', 'Spannung (V)'], ['R', 'Widerstand (Ω)'], ['I', 'Strom (A)']];
+      } else if (type === 'power1') {
+        overlays = etechCircuitInp(75, 38, 'U', 'power1', 'U', 'V') + etechCircuitInp(150, 88, 'I', 'power1', 'I', 'A') + etechCircuitInp(250, 165, 'P', 'power1', 'P', 'W') + etechCircuitInp(95, 165, 'cosφ', 'power1', 'cosphi', '');
+        fields = [['P', 'Wirkleistung (W)'], ['U', 'Spannung (V)'], ['I', 'Strom (A)'], ['cosphi', 'cos(φ)']];
+      } else if (type === 'vdrop') {
+        overlays = etechCircuitInp(60, 35, 'U', 'vdrop', 'U', 'V') + etechCircuitInp(175, 35, 'l', 'vdrop', 'l', 'm') + etechCircuitInp(285, 35, 'I', 'vdrop', 'I', 'A') + etechCircuitInp(110, 175, 'A', 'vdrop', 'A', 'mm²') + etechCircuitInp(245, 175, 'ΔU', 'vdrop', 'dU', 'V');
+        fields = [['U', 'Netz-U (V)'], ['l', 'Länge l (m)'], ['I', 'Strom I (A)'], ['A', 'Querschnitt (mm²)'], ['dU', 'Spannungsfall (V)']];
+      } else if (type === 'motor3') {
+        overlays = etechCircuitInp(70, 38, 'U', 'motor3', 'U', 'V') + etechCircuitInp(145, 88, 'I', 'motor3', 'I', 'A') + etechCircuitInp(250, 165, 'P', 'motor3', 'P', 'W');
+        fields = [['P', 'Leistung P (W)'], ['U', 'Spannung U (V)'], ['I', 'Strom I (A)'], ['cosphi', 'cos(φ)'], ['eta', 'Wirkungsgrad η']];
+      } else if (type === 'stardelta') {
+        overlays = etechCircuitInp(95, 178, 'U_L', 'stardelta', 'U_L', 'V') + etechCircuitInp(245, 178, 'I_Str', 'stardelta', 'I_Str', 'A');
+        fields = [['U_L', 'Leiterspannung U_L (V)'], ['U_Str', 'Strangspg. U_Str (V)'], ['I_L', 'Leiterstrom I_L (A)'], ['I_Str', 'Strangstrom I_Str (A)']];
+      } else if (type === 'rl') {
+        overlays = etechCircuitInp(60, 180, 'U', 'rl', 'U', 'V') + etechCircuitInp(175, 180, 'f', 'rl', 'f', 'Hz') + etechCircuitInp(134, 80, 'R', 'rl', 'R', 'Ω') + etechCircuitInp(230, 80, 'L', 'rl', 'L_mH', 'mH');
+        fields = [['U', 'Spannung U (V)'], ['f', 'Netzfrequenz f (Hz)'], ['R', 'Widerstand R (Ω)'], ['L_mH', 'Induktivität L (mH)']];
+      } else if (type === 'rc') {
+        overlays = etechCircuitInp(60, 180, 'U', 'rc', 'U', 'V') + etechCircuitInp(175, 180, 'f', 'rc', 'f', 'Hz') + etechCircuitInp(134, 80, 'R', 'rc', 'R', 'Ω') + etechCircuitInp(230, 80, 'C', 'rc', 'C_uF', 'µF');
+        fields = [['U', 'Spannung U (V)'], ['f', 'Netzfrequenz f (Hz)'], ['R', 'Widerstand R (Ω)'], ['C_uF', 'Kapazität C (µF)']];
+      } else if (type === 'comp') {
+        overlays = etechCircuitInp(65, 180, 'U', 'comp', 'U', 'V') + etechCircuitInp(175, 180, 'f', 'comp', 'f', 'Hz') + etechCircuitInp(134, 80, 'P', 'comp', 'P', 'W');
+        fields = [['P', 'Wirkleistung P (W)'], ['U', 'Spannung U (V)'], ['f', 'Netzfrequenz f (Hz)'], ['cosphi1', 'cos(φ)_ist'], ['cosphi2', 'cos(φ)_soll']];
+      } else if (type === 'sps_analog') {
+        overlays = etechCircuitInp(80, 170, 'Min', 'sps_analog', 'physMin', '') + etechCircuitInp(175, 170, 'Max', 'sps_analog', 'physMax', '') + etechCircuitInp(265, 170, 'Roh', 'sps_analog', 'raw', '');
+        fields = [['raw', 'SPS-Rohwert (0..27648)'], ['physMin', 'Skala Min'], ['physMax', 'Skala Max']];
+      }
+
+      stage.innerHTML = svg + overlays;
+
+      // Extra input boxes (with special selectors for vdrop / sps_analog)
+      let extraHtml = fields.map(([k, lbl]) => {
+        const val = etechCircuitState[type][k] ?? '';
+        const isEmpty = String(val).trim() === '';
+        return `<div>
+          <label class="block text-[10px] font-bold text-slate-600 truncate">${lbl}</label>
+          <input type="number" step="any" value="${val}" placeholder="?" data-etech-field="${type}:${k}" oninput="etechFieldChanged('${type}','${k}',this.value)" class="w-full ${isEmpty ? 'bg-amber-50 border-amber-400' : 'bg-white border-slate-300'} border rounded px-1.5 py-0.5 font-mono font-bold text-xs">
+        </div>`;
+      }).join('');
+
+      if (type === 'vdrop') {
+        extraHtml += `<div><label class="block text-[10px] font-bold text-slate-600">System</label><select onchange="etechCircuitState.vdrop.phases=this.value;renderETechCircuitSteps();" class="w-full border border-slate-300 rounded px-1 py-0.5 text-xs font-bold bg-white"><option value="3" ${etechCircuitState.vdrop.phases==='3'?'selected':''}>3~ (400V)</option><option value="1" ${etechCircuitState.vdrop.phases==='1'?'selected':''}>1~ (230V)</option></select></div>
+        <div><label class="block text-[10px] font-bold text-slate-600">Material</label><select onchange="etechCircuitState.vdrop.mat=this.value;renderETechCircuitSteps();" class="w-full border border-slate-300 rounded px-1 py-0.5 text-xs font-bold bg-white"><option value="56" ${etechCircuitState.vdrop.mat==='56'?'selected':''}>Kupfer (κ=56)</option><option value="35" ${etechCircuitState.vdrop.mat==='35'?'selected':''}>Alu (κ=35)</option></select></div>`;
+      } else if (type === 'sps_analog') {
+        extraHtml += `<div><label class="block text-[10px] font-bold text-slate-600">Signal</label><select onchange="etechCircuitState.sps_analog.sigType=this.value;renderETechCircuitSteps();" class="w-full border border-slate-300 rounded px-1 py-0.5 text-xs font-bold bg-white"><option value="0..10V" ${etechCircuitState.sps_analog.sigType==='0..10V'?'selected':''}>0–10 V</option><option value="4..20mA" ${etechCircuitState.sps_analog.sigType==='4..20mA'?'selected':''}>4–20 mA</option></select></div>
+        <div><label class="block text-[10px] font-bold text-slate-600">Einheit</label><input type="text" value="${etechCircuitState.sps_analog.unit}" oninput="etechCircuitState.sps_analog.unit=this.value;renderETechCircuitSteps();" class="w-full border border-slate-300 rounded px-1.5 py-0.5 font-mono font-bold text-xs bg-white"></div>`;
+      }
+      extra.innerHTML = extraHtml;
+      renderETechCircuitSteps();
+    }
+
+    function computeCircuitStepsHtml(type, d) {
+      const num = (v) => parseFloat(String(v ?? '').trim());
+      const empty = (v) => String(v ?? '').trim() === '';
+      if (type === 'ohm') {
+        const U = num(d.U), R = num(d.R), I = num(d.I);
+        if (empty(d.I) && !isNaN(U) && !isNaN(R)) {
+          const res = R > 0 ? U / R : 0;
+          return { title: 'Ohmsches Gesetz (I gesucht)', steps: ['1. Grundformel: <strong>U = R · I</strong>', '2. Umstellen nach I: <strong>I = U / R</strong>', `3. Einsetzen: I = ${U} V / ${R} Ω`, `<strong>4. Ergebnis: I = ${res.toFixed(2)} A</strong>`] };
+        }
+        if (empty(d.R) && !isNaN(U) && !isNaN(I)) {
+          const res = I > 0 ? U / I : 0;
+          return { title: 'Ohmsches Gesetz (R gesucht)', steps: ['1. Grundformel: <strong>U = R · I</strong>', '2. Umstellen nach R: <strong>R = U / I</strong>', `3. Einsetzen: R = ${U} V / ${I} A`, `<strong>4. Ergebnis: R = ${res.toFixed(2)} Ω</strong>`] };
+        }
+        if (empty(d.U) && !isNaN(R) && !isNaN(I)) {
+          return { title: 'Ohmsches Gesetz (U gesucht)', steps: ['1. Grundformel: <strong>U = R · I</strong>', `2. Einsetzen: U = ${R} Ω · ${I} A`, `<strong>3. Ergebnis: U = ${(R * I).toFixed(2)} V</strong>`] };
+        }
+        return { title: 'Ohmsches Gesetz', steps: ['💡 Genau 1 Feld (U, R oder I) leer lassen – Formel stellt sich automatisch um!'] };
+      }
+      if (type === 'power1') {
+        const P = num(d.P), U = num(d.U), I = num(d.I), c = num(d.cosphi) || 1;
+        if (empty(d.P) && !isNaN(U) && !isNaN(I)) {
+          const res = U * I * c;
+          return { title: 'Leistung 1~ / DC (P gesucht)', steps: ['1. Grundformel: <strong>P = U · I · cos(φ)</strong>', `2. Einsetzen: P = ${U} V · ${I} A · ${c}`, `<strong>3. Ergebnis: P = ${res.toFixed(1)} W (${(res/1000).toFixed(2)} kW)</strong>`] };
+        }
+        if (empty(d.I) && !isNaN(P) && !isNaN(U)) {
+          const res = (U * c) > 0 ? P / (U * c) : 0;
+          return { title: 'Leistung 1~ / DC (I gesucht)', steps: ['1. Grundformel: <strong>P = U · I · cos(φ)</strong>', '2. Umstellen nach I: <strong>I = P / (U · cos(φ))</strong>', `3. Einsetzen: I = ${P} W / (${U} V · ${c})`, `<strong>4. Ergebnis: I = ${res.toFixed(2)} A</strong>`] };
+        }
+        if (empty(d.U) && !isNaN(P) && !isNaN(I)) {
+          const res = (I * c) > 0 ? P / (I * c) : 0;
+          return { title: 'Leistung 1~ / DC (U gesucht)', steps: ['1. Grundformel: <strong>P = U · I · cos(φ)</strong>', '2. Umstellen nach U: <strong>U = P / (I · cos(φ))</strong>', `3. Einsetzen: U = ${P} W / (${I} A · ${c})`, `<strong>4. Ergebnis: U = ${res.toFixed(1)} V</strong>`] };
+        }
+        return { title: 'Leistung 1~ / DC', steps: ['💡 P, U oder I leer lassen zum automatischen Umstellen!'] };
+      }
+      if (type === 'vdrop') {
+        const U = num(d.U) || 400, l = num(d.l), I = num(d.I), A = num(d.A), dU = num(d.dU);
+        const k = parseFloat(d.mat) || 56;
+        const fac = d.phases === '1' ? 2 : Math.sqrt(3);
+        const facTxt = d.phases === '1' ? '2' : '√3';
+        if (empty(d.A) && !isNaN(l) && !isNaN(I) && !isNaN(dU) && dU > 0) {
+          const Amin = (fac * l * I) / (k * dU);
+          const chosen = [1.5, 2.5, 4, 6, 10, 16, 25, 35].find(n => n >= Amin) || 35;
+          return { title: 'Mindestquerschnitt A', steps: [`1. Grundformel: <strong>ΔU = (${facTxt} · l · I) / (κ · A)</strong>`, `2. Umstellen nach A: <strong>A = (${facTxt} · l · I) / (κ · ΔU)</strong>`, `3. Einsetzen: A = (${fac.toFixed(3)} · ${l} · ${I}) / (${k} · ${dU}) = ${Amin.toFixed(2)} mm²`, `<strong>4. Gewählter Normquerschnitt: ${chosen} mm²</strong>`] };
+        }
+        if (empty(d.l) && !isNaN(I) && !isNaN(A) && !isNaN(dU)) {
+          const lmax = I > 0 ? (dU * k * A) / (fac * I) : 0;
+          return { title: 'Max. Leitungslänge l', steps: [`1. Grundformel: <strong>ΔU = (${facTxt} · l · I) / (κ · A)</strong>`, `2. Umstellen nach l: <strong>l = (ΔU · κ · A) / (${facTxt} · I)</strong>`, `3. Einsetzen: l = (${dU} · ${k} · ${A}) / (${fac.toFixed(3)} · ${I})`, `<strong>4. Max. Länge: l = ${lmax.toFixed(1)} m</strong>`] };
+        }
+        if (empty(d.I) && !isNaN(l) && !isNaN(A) && !isNaN(dU)) {
+          const Imax = l > 0 ? (dU * k * A) / (fac * l) : 0;
+          return { title: 'Max. Strom I', steps: [`1. Grundformel: <strong>ΔU = (${facTxt} · l · I) / (κ · A)</strong>`, `2. Umstellen nach I: <strong>I = (ΔU · κ · A) / (${facTxt} · l)</strong>`, `3. Einsetzen: I = (${dU} · ${k} · ${A}) / (${fac.toFixed(3)} · ${l})`, `<strong>4. Max. Strom: I = ${Imax.toFixed(2)} A</strong>`] };
+        }
+        if (empty(d.dU) && !isNaN(l) && !isNaN(I) && !isNaN(A)) {
+          const res = A > 0 ? (fac * l * I) / (k * A) : 0;
+          const pct = U > 0 ? (res / U) * 100 : 0;
+          return { title: 'Spannungsfall ΔU', steps: [`1. Grundformel: <strong>ΔU = (${facTxt} · l · I) / (κ · A)</strong>`, `2. Einsetzen: ΔU = (${fac.toFixed(3)} · ${l}m · ${I}A) / (${k} · ${A}mm²)`, `<strong>3. Ergebnis: ΔU = ${res.toFixed(2)} V (${pct.toFixed(2)}% ${pct > 3 ? '⚠️ >3%!' : '✓ OK'})</strong>`] };
+        }
+        return { title: 'Leitung & Spannungsfall', steps: ['💡 Genau 1 Feld (ΔU, A, l oder I) leer lassen!'] };
+      }
+      if (type === 'motor3') {
+        const P = num(d.P), U = num(d.U), I = num(d.I), c = num(d.cosphi) || 0.85, eta = num(d.eta) || 0.88;
+        if (empty(d.I) && !isNaN(P) && !isNaN(U)) {
+          const res = (Math.sqrt(3) * U * c * eta) > 0 ? P / (Math.sqrt(3) * U * c * eta) : 0;
+          return { title: 'Drehstrom-Motor (I gesucht)', steps: ['1. Grundformel: <strong>P_ab = √3 · U · I · cos(φ) · η</strong>', '2. Umstellen nach I: <strong>I = P_ab / (√3 · U · cos(φ) · η)</strong>', `3. Einsetzen: I = ${P}W / (1,732 · ${U}V · ${c} · ${eta})`, `<strong>4. Ergebnis: I = ${res.toFixed(2)} A</strong>`] };
+        }
+        if (empty(d.P) && !isNaN(U) && !isNaN(I)) {
+          const res = Math.sqrt(3) * U * I * c * eta;
+          return { title: 'Drehstrom-Motor (P gesucht)', steps: ['1. Grundformel: <strong>P_ab = √3 · U · I · cos(φ) · η</strong>', `2. Einsetzen: P_ab = 1,732 · ${U}V · ${I}A · ${c} · ${eta}`, `<strong>3. Ergebnis: P_ab = ${res.toFixed(0)} W (${(res/1000).toFixed(2)} kW)</strong>`] };
+        }
+        return { title: 'Drehstrom-Motor', steps: ['💡 P oder I leer lassen!'] };
+      }
+      if (type === 'stardelta') {
+        const UL = num(d.U_L), US = num(d.U_Str), IL = num(d.I_L), IS = num(d.I_Str);
+        const uRes = !empty(d.U_L) ? `U_Str = U_L / √3 = ${UL} / 1,732 = <strong>${(UL / Math.sqrt(3)).toFixed(1)} V</strong>` : (!empty(d.U_Str) ? `U_L = √3 · U_Str = <strong>${(US * Math.sqrt(3)).toFixed(1)} V</strong>` : 'U_L oder U_Str eingeben');
+        const iRes = !empty(d.I_Str) ? `I_L (Δ) = √3 · I_Str = 1,732 · ${IS} = <strong>${(IS * Math.sqrt(3)).toFixed(2)} A</strong>` : (!empty(d.I_L) ? `I_Str (Δ) = I_L / √3 = <strong>${(IL / Math.sqrt(3)).toFixed(2)} A</strong>` : 'I_L oder I_Str eingeben');
+        return { title: 'Stern / Dreieck Umrechnung', steps: ['1. Spannung (Y): <strong>U_L = √3 · U_Str</strong> → ' + uRes, '2. Strom (Δ): <strong>I_L = √3 · I_Str</strong> → ' + iRes] };
+      }
+      if (type === 'rl') {
+        const U = num(d.U) || 0, f = num(d.f) || 50, R = num(d.R) || 0, L = (num(d.L_mH) || 0) / 1000;
+        const XL = 2 * Math.PI * f * L;
+        const Z = Math.hypot(R, XL);
+        const I = Z > 0 ? U / Z : 0;
+        const c = Z > 0 ? R / Z : 1;
+        return { title: `R + Spule L bei f = ${f} Hz`, steps: [`1. Blindwiderstand: <strong>X_L = 2·π·f·L</strong> = 2·π·${f}Hz·${L.toFixed(3)}H = <strong>${XL.toFixed(2)} Ω</strong>`, `2. Scheinwiderstand: <strong>Z = √(R² + X_L²)</strong> = √(${R}² + ${XL.toFixed(1)}²) = <strong>${Z.toFixed(2)} Ω</strong>`, `<strong>3. Strom: I = U/Z = ${I.toFixed(2)} A | cos(φ) = ${c.toFixed(2)}</strong>`] };
+      }
+      if (type === 'rc') {
+        const U = num(d.U) || 0, f = num(d.f) || 50, R = num(d.R) || 0, C = (num(d.C_uF) || 0) / 1e6;
+        const XC = (2 * Math.PI * f * C) > 0 ? 1 / (2 * Math.PI * f * C) : 0;
+        const Z = Math.hypot(R, XC);
+        const I = Z > 0 ? U / Z : 0;
+        return { title: `R + Kondensator C bei f = ${f} Hz`, steps: [`1. Blindwiderstand: <strong>X_C = 1 / (2·π·f·C)</strong> = <strong>${XC.toFixed(2)} Ω</strong>`, `2. Scheinwiderstand: <strong>Z = √(R² + X_C²)</strong> = <strong>${Z.toFixed(2)} Ω</strong>`, `<strong>3. Strom: I = U/Z = ${I.toFixed(2)} A</strong>`] };
+      }
+      if (type === 'comp') {
+        const P = num(d.P) || 0, U = num(d.U) || 400, f = num(d.f) || 50, c1 = num(d.cosphi1) || 0.72, c2 = num(d.cosphi2) || 0.95;
+        const t1 = Math.tan(Math.acos(Math.min(1, Math.max(0.01, c1)))), t2 = Math.tan(Math.acos(Math.min(1, Math.max(0.01, c2))));
+        const Qc = P * Math.max(0, t1 - t2);
+        const C_uF = (2 * Math.PI * f * U * U) > 0 ? (Qc / (2 * Math.PI * f * U * U)) * 1e6 : 0;
+        return { title: `Kompensation bei f = ${f} Hz`, steps: [`1. Kompensationsleistung: <strong>Q_C = P · (tan φ1 - tan φ2)</strong> = ${Qc.toFixed(1)} var`, `2. Kapazität: <strong>C = Q_C / (2·π·f·U²)</strong>`, `<strong>3. Ergebnis: C = ${C_uF.toFixed(2)} µF</strong>`] };
+      }
+      if (type === 'sps_analog') {
+        const raw = num(d.raw) || 0, pMin = num(d.physMin) || 0, pMax = num(d.physMax) || 100;
+        const pct = Math.max(0, Math.min(1, raw / 27648));
+        const phys = pMin + pct * (pMax - pMin);
+        const sig = d.sigType === '4..20mA' ? `${(4 + pct * 16).toFixed(2)} mA` : `${(pct * 10).toFixed(2)} V`;
+        return { title: 'SPS-Analogwert (S7 NORM_X/SCALE_X)', steps: [`1. Normierung: <strong>k = Rohwert / 27648</strong> = ${raw} / 27648 = ${(pct * 100).toFixed(1)}%`, `2. Signalpegel (${d.sigType}): <strong>${sig}</strong>`, `<strong>3. Physikalischer Wert: ${phys.toFixed(2)} ${d.unit || ''}</strong>`] };
+      }
+      return { title: '', steps: [] };
+    }
+
+    function renderETechCircuitSteps() {
+      const box = document.getElementById('etech-result-box');
+      if (!box) return;
+      const res = computeCircuitStepsHtml(etechCircuitState.type, etechCircuitState[etechCircuitState.type]);
+      box.innerHTML = `<div class="font-bold text-teal-900 border-b border-teal-200 pb-1">${res.title}</div>` + res.steps.map(s => `<div>${s}</div>`).join('');
+    }
+
+    // --- TAB 2: MIXED CIRCUIT BUILDER ---
+    function loadETechMixedPreset(p) {
+      etechMixedState.stages = p === 'double' ? [[120, 240], [100, 100]] : [[100], [200, 200]];
+      renderETechMixed();
+    }
+    function addETechMixedStage() {
+      if (etechMixedState.stages.length < 4) { etechMixedState.stages.push([100]); renderETechMixed(); }
+    }
+    function removeETechMixedStage() {
+      if (etechMixedState.stages.length > 1) { etechMixedState.stages.pop(); renderETechMixed(); }
+    }
+    function addETechMixedBranch(si) {
+      if (etechMixedState.stages[si].length < 3) { etechMixedState.stages[si].push(100); renderETechMixed(); }
+    }
+    function removeETechMixedBranch(si, bi) {
+      if (etechMixedState.stages[si].length > 1) { etechMixedState.stages[si].splice(bi, 1); renderETechMixed(); }
+    }
+    function buildMixedSvgMarkup(state, interactive = true) {
+      const stages = state.stages || [[100]];
+      const nStages = stages.length, stageW = 120, startX = 68, totalW = startX + nStages * stageW + 28;
+      const maxBranches = Math.max(...stages.map(s => s.length));
+      const branchH = 50, topY = 42, bottomY = topY + Math.max(105, maxBranches * branchH + 22);
+      let svg = `<svg viewBox="0 0 ${totalW} ${bottomY + 20}" class="w-full h-auto select-none">`;
+      svg += `<line x1="36" y1="${topY}" x2="${startX}" y2="${topY}" stroke="#0f172a" stroke-width="2.5"/><line x1="36" y1="${topY}" x2="36" y2="${bottomY}" stroke="#0f172a" stroke-width="2.5"/><line x1="36" y1="${bottomY}" x2="${totalW - 22}" y2="${bottomY}" stroke="#0f172a" stroke-width="2.5"/><line x1="${totalW - 22}" y1="${topY}" x2="${totalW - 22}" y2="${bottomY}" stroke="#0f172a" stroke-width="2.5"/><circle cx="36" cy="${(topY + bottomY) / 2}" r="15" fill="#fff" stroke="#0f172a" stroke-width="2"/><text x="36" y="${(topY + bottomY) / 2 + 4}" text-anchor="middle" font-size="11" font-weight="700">U=${state.U}V</text>`;
+      let rNum = 1;
+      stages.forEach((branches, si) => {
+        const sx = startX + si * stageW, ex = sx + stageW, midX = (sx + ex) / 2;
+        if (branches.length === 1) {
+          svg += `<line x1="${sx}" y1="${topY}" x2="${ex}" y2="${topY}" stroke="#0f172a" stroke-width="2.5"/><rect x="${midX - 24}" y="${topY - 12}" width="48" height="24" fill="#fff" stroke="#0f172a" stroke-width="2"/><text x="${midX}" y="${topY + 4}" text-anchor="middle" font-size="10" font-weight="700">R${rNum}</text>`;
+          if (interactive) {
+            svg += `<foreignObject x="${midX - 42}" y="${topY + 15}" width="84" height="26"><div xmlns="http://www.w3.org/1999/xhtml" style="display:flex;align-items:center;justify-content:center;gap:2px;font-size:10px;font-weight:700;font-family:monospace;"><span>R${rNum}=</span><input type="number" step="any" value="${branches[0]}" oninput="etechMixedState.stages[${si}][0]=Math.max(0.01,parseFloat(this.value)||0.01);renderETechMixedSteps();" style="width:40px;border:1px solid #0f766e;border-radius:3px;text-align:center;background:#f0fdfa;font-weight:700;"/></div></foreignObject>`;
+          } else {
+            svg += `<text x="${midX}" y="${topY + 26}" text-anchor="middle" font-size="10" font-weight="700" fill="#0f766e">${branches[0]}Ω</text>`;
+          }
+          rNum++;
+        } else {
+          const ln = sx + 14, rn = ex - 14, lastY = topY + (branches.length - 1) * branchH;
+          svg += `<line x1="${sx}" y1="${topY}" x2="${ln}" y2="${topY}" stroke="#0f172a" stroke-width="2.5"/><line x1="${rn}" y1="${topY}" x2="${ex}" y2="${topY}" stroke="#0f172a" stroke-width="2.5"/><line x1="${ln}" y1="${topY}" x2="${ln}" y2="${lastY}" stroke="#0f172a" stroke-width="2"/><line x1="${rn}" y1="${topY}" x2="${rn}" y2="${lastY}" stroke="#0f172a" stroke-width="2"/>`;
+          branches.forEach((val, bi) => {
+            const by = topY + bi * branchH;
+            svg += `<line x1="${ln}" y1="${by}" x2="${rn}" y2="${by}" stroke="#0f172a" stroke-width="2"/><rect x="${midX - 22}" y="${by - 11}" width="44" height="22" fill="#fff" stroke="#0f172a" stroke-width="2"/><text x="${midX}" y="${by + 4}" text-anchor="middle" font-size="10" font-weight="700">R${rNum}</text>`;
+            if (interactive) {
+              svg += `<foreignObject x="${midX - 40}" y="${by + 12}" width="80" height="24"><div xmlns="http://www.w3.org/1999/xhtml" style="display:flex;align-items:center;justify-content:center;gap:2px;font-size:10px;font-weight:700;font-family:monospace;"><span>R${rNum}=</span><input type="number" step="any" value="${val}" oninput="etechMixedState.stages[${si}][${bi}]=Math.max(0.01,parseFloat(this.value)||0.01);renderETechMixedSteps();" style="width:38px;border:1px solid #0f766e;border-radius:3px;text-align:center;background:#f0fdfa;font-weight:700;"/></div></foreignObject>`;
+            } else {
+              svg += `<text x="${midX}" y="${by + 23}" text-anchor="middle" font-size="10" font-weight="700" fill="#0f766e">${val}Ω</text>`;
+            }
+            rNum++;
+          });
+        }
+      });
+      svg += `<line x1="${startX + nStages * stageW}" y1="${topY}" x2="${totalW - 22}" y2="${topY}" stroke="#0f172a" stroke-width="2.5"/></svg>`;
+      return svg;
+    }
+    function computeMixedStepsArray(state) {
+      const U = parseFloat(state.U) || 0;
+      const steps = [];
+      let rNum = 1;
+      const stageReq = [];
+      (state.stages || []).forEach(branches => {
+        if (branches.length === 1) {
+          stageReq.push({ name: `R${rNum}`, val: branches[0], branches: [{ name: `R${rNum}`, val: branches[0] }] });
+          rNum++;
+        } else {
+          const names = branches.map(() => `R${rNum++}`);
+          const invSum = branches.reduce((s, r) => s + (r > 0 ? 1 / r : 0), 0);
+          const rEq = invSum > 0 ? 1 / invSum : 0;
+          const gName = `R_${names.map(n => n.slice(1)).join('')}`;
+          steps.push(`1. Parallel <strong>${gName}</strong>: 1/${gName} = ${branches.map(r => `1/${r}`).join('+')} → <strong>${rEq.toFixed(2)} Ω</strong>`);
+          stageReq.push({ name: gName, val: rEq, branches: branches.map((val, idx) => ({ name: names[idx], val })) });
+        }
+      });
+      const Rges = stageReq.reduce((s, st) => s + st.val, 0);
+      const Iges = Rges > 0 ? U / Rges : 0;
+      steps.push(`2. Reihe: <strong>R_ges = ${stageReq.map(s => s.name).join(' + ')} = ${Rges.toFixed(2)} Ω</strong>`);
+      steps.push(`<strong>3. Gesamtstrom: I_ges = ${U}V / ${Rges.toFixed(2)}Ω = ${Iges.toFixed(3)} A</strong>`);
+      stageReq.forEach(st => {
+        const Ust = Iges * st.val;
+        if (st.branches.length === 1) steps.push(`↳ U(${st.name}) = ${Ust.toFixed(2)} V`);
+        else steps.push(`↳ U(${st.name}) = ${Ust.toFixed(2)} V (${st.branches.map(b => `I(${b.name})=${(Ust / b.val).toFixed(2)}A`).join(', ')})`);
+      });
+      return steps;
+    }
+    function renderETechMixed() {
+      etechMixedState.U = parseFloat(document.getElementById('etech-mix-u')?.value) || 0;
+      const wrap = document.getElementById('etech-mixed-svg-wrap');
+      if (wrap) wrap.innerHTML = buildMixedSvgMarkup(etechMixedState, true);
+      const cards = document.getElementById('etech-mixed-stage-cards');
+      if (cards) {
+        cards.innerHTML = etechMixedState.stages.map((b, si) => `<div class="border border-slate-300 rounded px-2 py-1 flex items-center gap-1.5 bg-slate-50 text-[11px]"><span class="font-bold">Stufe ${si+1}:</span><button type="button" onclick="addETechMixedBranch(${si})" class="px-1.5 py-0.5 bg-sky-700 text-white rounded font-bold">+ Parallel</button>${b.length > 1 ? `<button type="button" onclick="removeETechMixedBranch(${si},${b.length-1})" class="px-1.5 py-0.5 bg-white border border-slate-300 rounded font-bold">− Zweig</button>` : ''}</div>`).join('');
+      }
+      renderETechMixedSteps();
+    }
+    function renderETechMixedSteps() {
+      etechMixedState.U = parseFloat(document.getElementById('etech-mix-u')?.value) || 0;
+      const box = document.getElementById('etech-mixed-steps');
+      if (box) box.innerHTML = computeMixedStepsArray(etechMixedState).map(s => `<div>${s}</div>`).join('');
+    }
+
+    // --- TAB 3: NEUTRAL CONDUCTOR I_N PHASOR DIAGRAM ---
+    function applyETechNeutralPreset(name) {
+      const ps = etechNeutralState.phases;
+      if (name === 'sym') [0,1,2].forEach(i => Object.assign(ps[i], { type: 'R', amps: 10, phi: 0 }));
+      else if (name === 'unsym') { Object.assign(ps[0], {type:'R',amps:12,phi:0}); Object.assign(ps[1], {type:'R',amps:8,phi:0}); Object.assign(ps[2], {type:'R',amps:5,phi:0}); }
+      else if (name === 'rlc') { Object.assign(ps[0], {type:'R',amps:10,phi:0}); Object.assign(ps[1], {type:'L',amps:10,phi:60}); Object.assign(ps[2], {type:'C',amps:8,phi:60}); }
+      else if (name === 'out1') { Object.assign(ps[0], {type:'R',amps:10,phi:0}); Object.assign(ps[1], {type:'R',amps:10,phi:0}); Object.assign(ps[2], {type:'OFF',amps:0,phi:0}); }
+      else if (name === 'out2') { Object.assign(ps[0], {type:'R',amps:12,phi:0}); Object.assign(ps[1], {type:'OFF',amps:0,phi:0}); Object.assign(ps[2], {type:'OFF',amps:0,phi:0}); }
+      renderETechNeutralControls();
+      renderETechNeutral();
+    }
+    function renderETechNeutralControls() {
+      const box = document.getElementById('etech-neutral-phases');
+      if (!box) return;
+      box.innerHTML = etechNeutralState.phases.map((p, idx) => `
+        <div class="border border-slate-300 rounded p-2 bg-white space-y-1">
+          <div class="flex items-center justify-between gap-1">
+            <span class="font-bold text-[11px] flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background:${p.color}"></span>${p.label}</span>
+            <select onchange="etechNeutralState.phases[${idx}].type=this.value; if(this.value==='R'||this.value==='OFF')etechNeutralState.phases[${idx}].phi=0; else if(!etechNeutralState.phases[${idx}].phi)etechNeutralState.phases[${idx}].phi=60; renderETechNeutralControls(); renderETechNeutral();" class="border border-slate-300 rounded px-1.5 py-0.5 text-[11px] font-semibold">
+              <option value="R" ${p.type==='R'?'selected':''}>Widerstand (R)</option>
+              <option value="L" ${p.type==='L'?'selected':''}>Spule (L · nacheil.)</option>
+              <option value="C" ${p.type==='C'?'selected':''}>Kondensator (C · voreil.)</option>
+              <option value="OFF" ${p.type==='OFF'?'selected':''}>🚫 Ausfall (0 A)</option>
+            </select>
+          </div>
+          <div class="grid grid-cols-2 gap-1.5">
+            <div class="flex items-center gap-1"><span class="text-[10px] font-bold">I=</span><input type="number" min="0" step="0.5" value="${p.type==='OFF'?0:p.amps}" ${p.type==='OFF'?'disabled':''} oninput="etechNeutralState.phases[${idx}].amps=Math.max(0,parseFloat(this.value)||0);renderETechNeutral();" class="w-full border border-slate-300 rounded px-1 py-0.5 font-mono font-bold text-[11px]"><span>A</span></div>
+            <div class="flex items-center gap-1"><span class="text-[10px] font-bold">φ=</span><input type="number" min="0" max="90" step="5" value="${(p.type==='OFF'||p.type==='R')?0:p.phi}" ${(p.type==='OFF'||p.type==='R')?'disabled':''} oninput="etechNeutralState.phases[${idx}].phi=Math.min(90,Math.max(0,parseFloat(this.value)||0));renderETechNeutral();" class="w-full border border-slate-300 rounded px-1 py-0.5 font-mono font-bold text-[11px]"><span>°</span></div>
+          </div>
+        </div>
+      `).join('');
+    }
+    function buildNeutralSvgAndCalc(state) {
+      const ref = parseFloat(state.ref) || 90;
+      const vecs = (state.phases || []).map(p => {
+        const uDeg = ref + p.baseOffset;
+        let iDeg = uDeg;
+        if (p.type === 'L') iDeg -= p.phi;
+        else if (p.type === 'C') iDeg += p.phi;
+        const mag = p.type === 'OFF' ? 0 : p.amps;
+        const rad = (iDeg * Math.PI) / 180;
+        return { ...p, uDeg, iDeg, mag, ix: mag * Math.cos(rad), iy: mag * Math.sin(rad) };
+      });
+      const sumX = vecs.reduce((s, v) => s + v.ix, 0);
+      const sumY = vecs.reduce((s, v) => s + v.iy, 0);
+      const iN = Math.hypot(sumX, sumY);
+      const nDeg = iN > 0.001 ? ((Math.atan2(sumY, sumX) * 180) / Math.PI) : 0;
+
+      let maxCoord = 1;
+      if (state.view === 'chain') {
+        let cx = 0, cy = 0;
+        vecs.forEach(v => { cx += v.ix; cy += v.iy; maxCoord = Math.max(maxCoord, Math.hypot(cx, cy)); });
+      } else {
+        vecs.forEach(v => { maxCoord = Math.max(maxCoord, v.mag); });
+        maxCoord = Math.max(maxCoord, iN);
+      }
+      const pxPerAmp = Math.min(18, 155 / maxCoord);
+
+      const arrow = (x1, y1, x2, y2, col, w, lbl, dash = false) => {
+        const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy);
+        if (len < 1) return '';
+        const ang = Math.atan2(dy, dx), hl = Math.min(11, Math.max(6, len * 0.25));
+        const p2 = `${x2 + hl * Math.cos(ang + Math.PI * 0.84)},${-(y2 + hl * Math.sin(ang + Math.PI * 0.84))}`;
+        const p3 = `${x2 + hl * Math.cos(ang - Math.PI * 0.84)},${-(y2 + hl * Math.sin(ang - Math.PI * 0.84))}`;
+        let s = `<line x1="${x1}" y1="${-y1}" x2="${x2}" y2="${-y2}" stroke="${col}" stroke-width="${w}" ${dash ? 'stroke-dasharray="4 3"' : ''} stroke-linecap="round"/>`;
+        s += `<polygon points="${x2},${-y2} ${p2} ${p3}" fill="${col}"/>`;
+        if (lbl) {
+          const mx = (x1 + x2) / 2 + (dy / len) * 13, my = (y1 + y2) / 2 - (dx / len) * 13;
+          s += `<text x="${mx}" y="${-my}" fill="${col}" font-size="11" font-weight="700" text-anchor="middle" dominant-baseline="middle">${lbl}</text>`;
+        }
+        return s;
+      };
+
+      let inner = [55, 110, 165].map(r => `<circle cx="0" cy="0" r="${r}" fill="none" stroke="#94a3b8" stroke-opacity="0.35" stroke-dasharray="3 3"/>`).join('');
+      inner += `<line x1="-195" y1="0" x2="195" y2="0" stroke="#94a3b8" stroke-opacity="0.4"/><line x1="0" y1="-195" x2="0" y2="195" stroke="#94a3b8" stroke-opacity="0.4"/>`;
+      if (state.showU) {
+        vecs.forEach(v => {
+          const rU = (v.uDeg * Math.PI) / 180;
+          inner += arrow(0, 0, 150 * Math.cos(rU), 150 * Math.sin(rU), 'rgba(100,116,139,0.5)', 1.5, `U_${v.id}`, true);
+        });
+      }
+      if (state.view === 'chain') {
+        let cx = 0, cy = 0;
+        vecs.forEach(v => {
+          if (v.mag <= 0.001) return;
+          const nx = cx + v.ix * pxPerAmp, ny = cy + v.iy * pxPerAmp;
+          inner += arrow(cx, cy, nx, ny, v.color, 3, `${v.id}(${v.mag}A)`);
+          cx = nx; cy = ny;
+        });
+      } else {
+        vecs.forEach(v => {
+          if (v.mag > 0.001) inner += arrow(0, 0, v.ix * pxPerAmp, v.iy * pxPerAmp, v.color, 3, `${v.id}(${v.mag}A)`);
+        });
+      }
+      if (iN > 0.01) inner += arrow(0, 0, sumX * pxPerAmp, sumY * pxPerAmp, '#dc2626', 3.5, `I_N(${iN.toFixed(2)}A)`);
+      inner += `<circle cx="0" cy="0" r="3.5" fill="#dc2626"/>`;
+      return { svgInner: inner, iN, nDeg, sumX, sumY };
+    }
+    function renderETechNeutral() {
+      etechNeutralState.view = document.getElementById('etech-n-view')?.value || 'chain';
+      etechNeutralState.ref = parseFloat(document.getElementById('etech-n-ref')?.value) || 90;
+      etechNeutralState.scale = parseFloat(document.getElementById('etech-n-scale')?.value) || 1;
+      etechNeutralState.showU = Boolean(document.getElementById('etech-n-showu')?.checked);
+      const res = buildNeutralSvgAndCalc(etechNeutralState);
+      const svg = document.getElementById('etech-n-svg');
+      if (svg) svg.innerHTML = res.svgInner;
+      const box = document.getElementById('etech-n-result');
+      if (box) {
+        const cm = res.iN * etechNeutralState.scale;
+        box.innerHTML = `<div class="font-bold text-teal-950 text-xs">I_N = ${res.iN.toFixed(2)} A (∠ ${res.nDeg.toFixed(1)}°)</div><div>Papier-Länge: <strong>${cm.toFixed(2)} cm</strong></div><div>√(${res.sumX.toFixed(2)}² + ${res.sumY.toFixed(2)}²) = ${res.iN.toFixed(2)} A</div>`;
       }
     }
+
+    // --- PLACE / EDIT EDITABLE CALCULATION WIDGETS ON WORKSHEET ---
     function insertETechResultIntoDoc() {
-      const txt = document.getElementById('etech-result-box')?.textContent || '';
-      const doc = project.docs?.find(d => d.id === activeDocId);
-      if (doc && txt) {
-        saveDocHistorySnapshot(doc);
-        doc.texts.push({
-          id: uid('dtxt'),
-          x: 60, y: 120 + (doc.texts.length % 8) * 32,
-          text: txt, color: '#0f172a', size: 4, fontSizePx: 14,
-          fontFamily: '"Segoe UI", sans-serif', bold: true, italic: false, underline: false
+      let doc = project.docs?.find(d => d.id === activeDocId);
+      if (!doc) {
+        if (!Array.isArray(project.docs) || project.docs.length === 0) return;
+        doc = project.docs[0];
+        activeDocId = doc.id;
+      }
+      if (!Array.isArray(doc.calcWidgets)) doc.calcWidgets = [];
+      saveDocHistorySnapshot(doc);
+
+      let kind = etechActiveTab;
+      let payload = null;
+      if (kind === 'circuit') {
+        payload = { type: etechCircuitState.type, data: JSON.parse(JSON.stringify(etechCircuitState[etechCircuitState.type])) };
+      } else if (kind === 'mixed') {
+        payload = JSON.parse(JSON.stringify(etechMixedState));
+      } else {
+        payload = JSON.parse(JSON.stringify(etechNeutralState));
+      }
+
+      if (etechEditingWidgetId) {
+        const existing = doc.calcWidgets.find(w => w.id === etechEditingWidgetId);
+        if (existing) {
+          existing.kind = kind;
+          existing.payload = payload;
+        }
+      } else {
+        doc.calcWidgets.push({
+          id: uid('calcw'),
+          x: 60,
+          y: 120 + (doc.calcWidgets.length % 4) * 45,
+          w: 440,
+          kind,
+          payload
         });
-        renderDocView();
       }
       closeETechCalcModal();
+      switchWorkspaceMode('doc', doc.id);
+      renderDocCalcWidgets();
+    }
+
+    function renderDocCalcWidgets() {
+      const layer = document.getElementById('doc-calc-widget-layer');
+      if (!layer) return;
+      layer.innerHTML = '';
+      const doc = project.docs?.find(d => d.id === activeDocId);
+      if (!doc || !Array.isArray(doc.calcWidgets)) return;
+
+      doc.calcWidgets.forEach(cw => {
+        const card = document.createElement('div');
+        card.className = 'pointer-events-auto absolute bg-white/95 border-2 border-teal-700 rounded shadow-md p-2.5 text-slate-900 select-none group';
+        card.style.left = `${cw.x || 60}px`;
+        card.style.top = `${cw.y || 120}px`;
+        card.style.width = `${cw.w || 440}px`;
+
+        let bodyHtml = '';
+        if (cw.kind === 'circuit') {
+          const { type, data } = cw.payload;
+          const res = computeCircuitStepsHtml(type, data);
+          const valsLine = Object.entries(data).filter(([k,v]) => String(v).trim() !== '').map(([k,v]) => `${k}=${v}`).join(' · ');
+          bodyHtml = `<div class="grid grid-cols-12 gap-2 items-center">
+            <div class="col-span-5 border border-slate-200 rounded bg-slate-50 p-1">${getCircuitSvgHtml(type, data)}<div class="text-[9px] font-mono text-center text-slate-600 truncate">${valsLine}</div></div>
+            <div class="col-span-7 font-mono text-[11px] space-y-0.5"><div class="font-bold text-teal-900">${res.title}</div>${res.steps.map(s => `<div>${s}</div>`).join('')}</div>
+          </div>`;
+        } else if (cw.kind === 'mixed') {
+          const steps = computeMixedStepsArray(cw.payload);
+          bodyHtml = `<div class="space-y-1.5">
+            <div class="border border-slate-200 rounded bg-slate-50 p-1">${buildMixedSvgMarkup(cw.payload, false)}</div>
+            <div class="font-mono text-[11px] space-y-0.5">${steps.map(s => `<div>${s}</div>`).join('')}</div>
+          </div>`;
+        } else if (cw.kind === 'neutral') {
+          const res = buildNeutralSvgAndCalc(cw.payload);
+          const cm = res.iN * (cw.payload.scale || 1);
+          bodyHtml = `<div class="grid grid-cols-12 gap-2 items-center">
+            <div class="col-span-6 border border-slate-200 rounded bg-slate-50 p-1"><svg viewBox="-205 -205 410 410" class="w-full h-auto">${res.svgInner}</svg></div>
+            <div class="col-span-6 font-mono text-[11px] space-y-1"><div class="font-bold text-teal-900">Neutralleiterstrom I_N</div><div class="text-sm font-bold text-rose-700">I_N = ${res.iN.toFixed(2)} A</div><div>Winkel: ${res.nDeg.toFixed(1)}°</div><div>Papier: ${cm.toFixed(2)} cm</div></div>
+          </div>`;
+        }
+
+        card.innerHTML = `
+          <div class="flex items-center justify-between border-b border-slate-200 pb-1 mb-1.5 cursor-move" data-cw-drag="${cw.id}">
+            <span class="text-[10px] font-bold text-teal-800 uppercase">🧮 E-Tech Rechnung (Doppelklick zum Bearbeiten)</span>
+            <div class="no-print flex items-center gap-1">
+              <button type="button" onclick="openETechCalcModal('${cw.id}')" class="bg-teal-700 hover:bg-teal-800 text-white px-1.5 py-0.5 rounded text-[10px] font-bold" title="Werte bearbeiten">✏️</button>
+              <button type="button" onclick="scaleDocCalcWidget('${cw.id}', -40)" class="bg-slate-200 hover:bg-slate-300 px-1.5 py-0.5 rounded text-[10px] font-bold">−</button>
+              <button type="button" onclick="scaleDocCalcWidget('${cw.id}', 40)" class="bg-slate-200 hover:bg-slate-300 px-1.5 py-0.5 rounded text-[10px] font-bold">+</button>
+              <button type="button" onclick="deleteDocCalcWidget('${cw.id}')" class="bg-rose-100 hover:bg-rose-200 text-rose-700 px-1.5 py-0.5 rounded text-[10px] font-bold">✕</button>
+            </div>
+          </div>
+          <div>${bodyHtml}</div>
+        `;
+
+        card.ondblclick = (e) => { e.stopPropagation(); openETechCalcModal(cw.id); };
+        const hdr = card.querySelector('[data-cw-drag]');
+        if (hdr) {
+          hdr.onmousedown = (e) => {
+            if (e.target.closest('button')) return;
+            e.preventDefault(); e.stopPropagation();
+            const startX = e.clientX, startY = e.clientY;
+            const origX = cw.x || 60, origY = cw.y || 120;
+            const onMove = (ev) => {
+              cw.x = Math.max(8, Math.round(origX + (ev.clientX - startX)));
+              cw.y = Math.max(8, Math.round(origY + (ev.clientY - startY)));
+              card.style.left = `${cw.x}px`;
+              card.style.top = `${cw.y}px`;
+            };
+            const onUp = () => {
+              window.removeEventListener('mousemove', onMove);
+              window.removeEventListener('mouseup', onUp);
+            };
+            window.addEventListener('mousemove', onMove);
+            window.addEventListener('mouseup', onUp);
+          };
+        }
+        layer.appendChild(card);
+      });
+    }
+
+    function scaleDocCalcWidget(id, delta) {
+      const doc = project.docs?.find(d => d.id === activeDocId);
+      const cw = doc?.calcWidgets?.find(w => w.id === id);
+      if (!cw) return;
+      cw.w = Math.max(280, Math.min(760, (cw.w || 440) + delta));
+      renderDocCalcWidgets();
+    }
+
+    function deleteDocCalcWidget(id) {
+      const doc = project.docs?.find(d => d.id === activeDocId);
+      if (!doc || !Array.isArray(doc.calcWidgets)) return;
+      doc.calcWidgets = doc.calcWidgets.filter(w => w.id !== id);
+      renderDocCalcWidgets();
     }
 
     initElektroStudioDesktopUI();
